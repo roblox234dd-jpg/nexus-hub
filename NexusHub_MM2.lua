@@ -10,7 +10,7 @@
   (speed / jump / noclip / fly / fullbright), per-toggle keybinds.
 
   Hotkeys: RightShift - show / hide menu.
-  Keybinds: click the pill next to a toggle, then press a key.
+  Keybinds: click the pill next to a toggle, press a key.
             Right mouse click on the pill clears the bind.
 ================================================================================
 ]]
@@ -2160,24 +2160,24 @@ do
     end
 
     -- --- Window --------------------------------------------------------
-    NS.WIN_W, WIN_H = 740, 500
+    NS.WIN_W, NS.WIN_H = 740, 500
     NS.SIDE_W = 176
     NS.HEAD_H = 60
     NS.FOOT_H = 30
 
     fitScaleFor = function(vp)
         local sx = (vp.X * 0.94) / NS.WIN_W
-        local sy = (vp.Y * 0.92) / WIN_H
+        local sy = (vp.Y * 0.92) / NS.WIN_H
         return math.clamp(math.min(sx, sy, 1), 0.5, 1)
     end
     NS.vp0 = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
     NS.winX = math.max(4, math.floor((NS.vp0.X - NS.WIN_W) / 2))
-    NS.winY = math.max(4, math.floor((NS.vp0.Y - WIN_H) / 2))
+    NS.winY = math.max(4, math.floor((NS.vp0.Y - NS.WIN_H) / 2))
 
     NS.window = inst("Frame", {
         Name = "Window",
         Position = UDim2.fromOffset(NS.winX, NS.winY),
-        Size = UDim2.fromOffset(NS.WIN_W, WIN_H),
+        Size = UDim2.fromOffset(NS.WIN_W, NS.WIN_H),
         BackgroundColor3 = NS.T.bg, BorderSizePixel = 0, ClipsDescendants = true, Active = true,
     }, NS.screen)
     corner(NS.window, 16)
@@ -2204,7 +2204,7 @@ do
 
     -- --- Sidebar -------------------------------------------------------
     NS.sidebar = inst("Frame", {
-        Name = "Sidebar", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(NS.SIDE_W, WIN_H),
+        Name = "Sidebar", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(NS.SIDE_W, NS.WIN_H),
         BackgroundColor3 = NS.T.side, BorderSizePixel = 0, ZIndex = 2,
     }, NS.window)
     inst("Frame", {
@@ -2256,7 +2256,7 @@ do
     inst("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }, NS.navList)
 
     NS.statusCard = inst("Frame", {
-        Position = UDim2.fromOffset(12, WIN_H - 80), Size = UDim2.fromOffset(152, 64),
+        Position = UDim2.fromOffset(12, NS.WIN_H - 80), Size = UDim2.fromOffset(152, 64),
         BackgroundColor3 = NS.T.card, BorderSizePixel = 0, ZIndex = 3,
     }, NS.sidebar)
     corner(NS.statusCard, 12)
@@ -2397,7 +2397,7 @@ do
             NS.winScale.Scale = s
             if not NS.userMoved then
                 local x = math.max(4, math.floor((vp.X - NS.WIN_W * s) / 2))
-                local y = math.max(4, math.floor((vp.Y - WIN_H * s) / 2))
+                local y = math.max(4, math.floor((vp.Y - NS.WIN_H * s) / 2))
                 NS.window.Position = UDim2.fromOffset(x, y)
             end
         end
@@ -2414,7 +2414,7 @@ do
 
     -- --- Footer --------------------------------------------------------
     NS.footer = inst("Frame", {
-        Name = "Footer", Position = UDim2.fromOffset(NS.SIDE_W, WIN_H - NS.FOOT_H),
+        Name = "Footer", Position = UDim2.fromOffset(NS.SIDE_W, NS.WIN_H - NS.FOOT_H),
         Size = UDim2.new(1, -NS.SIDE_W, 0, NS.FOOT_H), BackgroundTransparency = 1, ZIndex = 3,
     }, NS.window)
     inst("Frame", {
