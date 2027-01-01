@@ -2869,13 +2869,19 @@ do
         end
         click.MouseButton1Click:Connect(function()
             local list = getOptions()
-            local current = stateGet(key)
-            local idx = 1
-            for i, opt in ipairs(list) do
-                if tostring(opt) == tostring(current) then idx = i break end
+            if NS.openListPicker then
+                NS.openListPicker(title, list, function(opt)
+                    apply(opt, true)
+                end)
+            else
+                local current = stateGet(key)
+                local idx = 1
+                for i, opt in ipairs(list) do
+                    if tostring(opt) == tostring(current) then idx = i break end
+                end
+                idx = (idx % #list) + 1
+                apply(list[idx], true)
             end
-            idx = (idx % #list) + 1
-            apply(list[idx], true)
         end)
         refreshLabel()
         DropdownRefreshers[#DropdownRefreshers + 1] = refreshLabel
@@ -3064,6 +3070,63 @@ do
         NS.pickerTarget = ctrlKey
         NS.pickerTitle.Text = "Key for: " .. (NS.keybindTitles[ctrlKey] or ctrlKey)
         NS.picker.Visible = true
+    end
+
+    -- --- Player list picker (dropdown with a real list) -----------------
+    NS.listPicker = inst("Frame", {
+        Name = "ListPicker", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(300, 320), BackgroundColor3 = NS.T.card, BorderSizePixel = 0,
+        Visible = false, ZIndex = 75,
+    }, NS.screen)
+    corner(NS.listPicker, 14)
+    stroke(NS.listPicker, NS.T.stroke, 1, 0.15)
+    NS.listPickerTitle = inst("TextLabel", {
+        Text = "Select player", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 10),
+        Size = UDim2.new(1, -28, 0, 18), TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd, TextSize = 13, Font = NS.FontB, TextColor3 = NS.T.text, ZIndex = 76,
+    }, NS.listPicker)
+    NS.listPickerList = inst("ScrollingFrame", {
+        BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(10, 36),
+        Size = UDim2.new(1, -20, 1, -80), CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+        ScrollBarThickness = 4, ScrollBarImageColor3 = NS.T.stroke, ZIndex = 76,
+    }, NS.listPicker)
+    inst("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }, NS.listPickerList)
+    NS.listPickerClose = function()
+        NS.listPicker.Visible = false
+        for _, ch in ipairs(NS.listPickerList:GetChildren()) do
+            if ch:IsA("TextButton") then ch:Destroy() end
+        end
+    end
+    NS.openListPicker = function(title, options, onPick)
+        NS.listPickerClose()
+        NS.listPickerTitle.Text = title or "Select"
+        for i, opt in ipairs(options) do
+            local b = inst("TextButton", {
+                Text = tostring(opt), AutoButtonColor = false, Size = UDim2.new(1, 0, 0, 32),
+                BackgroundColor3 = NS.T.bg, BorderSizePixel = 0, LayoutOrder = i,
+                Font = NS.FontS, TextSize = 12, TextColor3 = NS.T.text,
+                TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 77,
+            }, NS.listPickerList)
+            corner(b, 8)
+            local st = stroke(b, NS.T.strokeSoft, 1, 0.2)
+            b.MouseEnter:Connect(function() b.BackgroundColor3 = NS.T.cardHover st.Color = NS.Accent end)
+            b.MouseLeave:Connect(function() b.BackgroundColor3 = NS.T.bg st.Color = NS.T.strokeSoft end)
+            b.MouseButton1Click:Connect(function()
+                NS.listPickerClose()
+                if onPick then onPick(opt) end
+            end)
+        end
+        local closeBtn = inst("TextButton", {
+            Text = "Close", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 14, 1, -12), Size = UDim2.fromOffset(90, 28),
+            BackgroundColor3 = NS.T.bg, BorderSizePixel = 0, Font = NS.FontS, TextSize = 12,
+            TextColor3 = NS.T.text, ZIndex = 77,
+        }, NS.listPicker)
+        corner(closeBtn, 8)
+        stroke(closeBtn, NS.T.strokeSoft, 1, 0.2)
+        closeBtn.MouseButton1Click:Connect(function() NS.listPickerClose() end)
+        NS.listPicker.Visible = true
     end
 
     -- --- Search --------------------------------------------------------
@@ -3281,6 +3344,7 @@ do
     UI.updateTouchKeys = function() NS.updateTouchKeys() end
     UI.openKeyPicker = function(key) NS.openKeyPicker(key) end
     UI.closeKeyPicker = function() closeKeyPicker() end
+    UI.openListPicker = function(title, options, onPick) NS.openListPicker(title, options, onPick) end
 
     function UI.setAccent(name)
         if not NS.Accents[name] then return end
