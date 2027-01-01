@@ -16,6 +16,8 @@
 ]]
 
 
+local GENV = _G
+
 -- ============================================================================
 -- 0. CLEANUP PREVIOUS INSTANCE (full cleanup of the previous run)
 -- ============================================================================
@@ -84,8 +86,6 @@ local StarterGui = game:GetService("StarterGui")
 local LP = Players.LocalPlayer
 local PLACE_ID = 142823291
 local VERSION = "3.3"
-
-local GENV = _G
 
 local function getGuiParent()
     if type(gethui) == "function" then
