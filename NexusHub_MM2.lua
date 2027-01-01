@@ -10,7 +10,7 @@
   (speed / jump / noclip / fly / fullbright), per-toggle keybinds.
 
   Hotkeys: RightShift - show / hide menu.
-  Keybinds: click the pill next to a toggle, press a key.
+  Keybinds: click the pill next to a toggle, then press a key.
             Right mouse click on the pill clears the bind.
 ================================================================================
 ]]
@@ -20,7 +20,7 @@
 -- 0. CLEANUP PREVIOUS INSTANCE (full cleanup of the previous run)
 -- ============================================================================
 do
-    local ok, old = pcall(function() return GENV.NexusHub end)
+    local ok, old = pcall(function() return getgenv and getgenv().NexusHub end)
     if ok and type(old) == "table" and type(old.Unload) == "function" then
         pcall(old.Unload)
     end
@@ -54,7 +54,7 @@ do
         end
     end)
     pcall(function()
-        local orig = GENV.NexusHub_OrigTargetCFrame
+        local orig = getgenv and getgenv().NexusHub_OrigTargetCFrame
         if type(orig) ~= "function" then return end
         local rs = game:GetService("ReplicatedStorage")
         local cs = rs:FindFirstChild("ClientServices")
@@ -84,8 +84,6 @@ local StarterGui = game:GetService("StarterGui")
 local LP = Players.LocalPlayer
 local PLACE_ID = 142823291
 local VERSION = "3.3"
-
-local GENV = _G
 
 local function getGuiParent()
     if type(gethui) == "function" then
@@ -253,13 +251,15 @@ function Config.read()
         local ok, data = pcall(function() return HttpService:JSONDecode(raw) end)
         if ok and type(data) == "table" then return data end
     end
-    local cached = GENV[Config.GenvKey]
-    if type(cached) == "table" then return cached end
+    if getgenv then
+        local ok, cached = pcall(function() return getgenv()[Config.GenvKey] end)
+        if ok and type(cached) == "table" then return cached end
+    end
     return nil
 end
 
 function Config.write(data)
-    pcall(function() GENV[Config.GenvKey] = data end)
+    if getgenv then pcall(function() getgenv()[Config.GenvKey] = data end) end
     if writefile then
         local ok, enc = pcall(function() return HttpService:JSONEncode(data) end)
         if ok and type(enc) == "string" then pcall(writefile, Config.File, enc) end
@@ -861,11 +861,13 @@ do
         if ok and type(mod) == "table" and type(mod.GetMouseTargetCFrame) == "function" then
             weaponService = mod
             local stored = nil
-            local v = GENV.NexusHub_OrigTargetCFrame
-            if type(v) == "function" then stored = v end
+            if getgenv then
+                local oks, v = pcall(function() return getgenv().NexusHub_OrigTargetCFrame end)
+                if oks and type(v) == "function" then stored = v end
+            end
             if not stored then
                 stored = mod.GetMouseTargetCFrame
-                pcall(function() GENV.NexusHub_OrigTargetCFrame = stored end)
+                if getgenv then pcall(function() getgenv().NexusHub_OrigTargetCFrame = stored end) end
             end
             originalTargetCFrame = stored
             mod.GetMouseTargetCFrame = function(self, ...)
@@ -2158,24 +2160,24 @@ do
     end
 
     -- --- Window --------------------------------------------------------
-    NS.WIN_W, NS.WIN_H = 740, 500
+    NS.WIN_W, WIN_H = 740, 500
     NS.SIDE_W = 176
     NS.HEAD_H = 60
     NS.FOOT_H = 30
 
     fitScaleFor = function(vp)
         local sx = (vp.X * 0.94) / NS.WIN_W
-        local sy = (vp.Y * 0.92) / NS.WIN_H
+        local sy = (vp.Y * 0.92) / WIN_H
         return math.clamp(math.min(sx, sy, 1), 0.5, 1)
     end
     NS.vp0 = Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
     NS.winX = math.max(4, math.floor((NS.vp0.X - NS.WIN_W) / 2))
-    NS.winY = math.max(4, math.floor((NS.vp0.Y - NS.WIN_H) / 2))
+    NS.winY = math.max(4, math.floor((NS.vp0.Y - WIN_H) / 2))
 
     NS.window = inst("Frame", {
         Name = "Window",
         Position = UDim2.fromOffset(NS.winX, NS.winY),
-        Size = UDim2.fromOffset(NS.WIN_W, NS.WIN_H),
+        Size = UDim2.fromOffset(NS.WIN_W, WIN_H),
         BackgroundColor3 = NS.T.bg, BorderSizePixel = 0, ClipsDescendants = true, Active = true,
     }, NS.screen)
     corner(NS.window, 16)
@@ -2202,7 +2204,7 @@ do
 
     -- --- Sidebar -------------------------------------------------------
     NS.sidebar = inst("Frame", {
-        Name = "Sidebar", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(NS.SIDE_W, NS.WIN_H),
+        Name = "Sidebar", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(NS.SIDE_W, WIN_H),
         BackgroundColor3 = NS.T.side, BorderSizePixel = 0, ZIndex = 2,
     }, NS.window)
     inst("Frame", {
@@ -2254,7 +2256,7 @@ do
     inst("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }, NS.navList)
 
     NS.statusCard = inst("Frame", {
-        Position = UDim2.fromOffset(12, NS.WIN_H - 80), Size = UDim2.fromOffset(152, 64),
+        Position = UDim2.fromOffset(12, WIN_H - 80), Size = UDim2.fromOffset(152, 64),
         BackgroundColor3 = NS.T.card, BorderSizePixel = 0, ZIndex = 3,
     }, NS.sidebar)
     corner(NS.statusCard, 12)
@@ -2395,7 +2397,7 @@ do
             NS.winScale.Scale = s
             if not NS.userMoved then
                 local x = math.max(4, math.floor((vp.X - NS.WIN_W * s) / 2))
-                local y = math.max(4, math.floor((vp.Y - NS.WIN_H * s) / 2))
+                local y = math.max(4, math.floor((vp.Y - WIN_H * s) / 2))
                 NS.window.Position = UDim2.fromOffset(x, y)
             end
         end
@@ -2412,7 +2414,7 @@ do
 
     -- --- Footer --------------------------------------------------------
     NS.footer = inst("Frame", {
-        Name = "Footer", Position = UDim2.fromOffset(NS.SIDE_W, NS.WIN_H - NS.FOOT_H),
+        Name = "Footer", Position = UDim2.fromOffset(NS.SIDE_W, WIN_H - NS.FOOT_H),
         Size = UDim2.new(1, -NS.SIDE_W, 0, NS.FOOT_H), BackgroundTransparency = 1, ZIndex = 3,
     }, NS.window)
     inst("Frame", {
@@ -3387,6 +3389,10 @@ do
     NS.rebuildTouchKeys()
     end
     _buildUI()
+    -- always open the menu on load (guaranteed visible)
+    pcall(function()
+        if UI.showWindow then UI.showWindow() end
+    end)
 end
 
 -- ============================================================================
@@ -3535,7 +3541,11 @@ UI.selectTab(UI.tabs[1])
 -- 8. ACTIONS, HOOKS, LOOPS, API
 -- ============================================================================
 local function getGlobalEnv()
-    return GENV
+    if type(getgenv) == "function" then
+        local ok, env = pcall(getgenv)
+        if ok and type(env) == "table" then return env end
+    end
+    return _G
 end
 
 local function copyToClipboard(text)
