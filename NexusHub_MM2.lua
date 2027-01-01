@@ -87,7 +87,11 @@ local VERSION = "3.3"
 
 local GENV = {}
 do
-    local ok, env = pcall(function() return (type(getgenv) == "function" and getgenv()) or nil end)
+    local g = rawget(_G, "getgenv")
+    local ok, env = false, nil
+    if type(g) == "function" then
+        ok, env = pcall(g)
+    end
     if ok and type(env) == "table" then GENV = env
     elseif type(_G) == "table" then GENV = _G end
 end
