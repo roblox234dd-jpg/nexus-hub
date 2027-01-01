@@ -4,8 +4,9 @@
     Features:
       • Silent Aim: bullets fly to the nearest killable enemy; camera/crosshair
         stay still. Default range is 5000 studs (whole map), walls are ignored.
-        Targets only enemies without a ForceField; non-hostile inmates are not
-        targeted because the game does not register damage on them.
+        Targets only enemies without a ForceField. As a Guard, targets
+        Criminals and Inmates marked Hostile, Trespassing, EnteredArmory,
+        EquippedHostileTool or PunchedSomeone; innocent inmates are skipped.
       • Realism: miss chance 0–100% (0 = always hit, 100 = always miss),
         miss type, max distance, visibility check and hit part.
       • Player ESP: Highlight + name, team, distance and health.
@@ -143,10 +144,16 @@ local function isEnemy(player)
         return false
     end
 
-    -- Same as client-side canBeDamaged in GunController:
-    -- a guard cannot shoot a non-hostile inmate.
+    -- Prison Life crime flags: a Guard may target an Inmate who is Hostile,
+    -- Trespassing (outside allowed areas / police office), EnteredArmory,
+    -- EquippedHostileTool or PunchedSomeone. Innocent inmates are skipped.
     if myTeam and myTeam.Name == "Guards" and team.Name == "Inmates" then
-        if not char:GetAttribute("Hostile") then
+        local hostile = char:GetAttribute("Hostile") == true
+            or char:GetAttribute("Trespassing") == true
+            or char:GetAttribute("EnteredArmory") == true
+            or char:GetAttribute("EquippedHostileTool") == true
+            or char:GetAttribute("PunchedSomeone") == true
+        if not hostile then
             return false
         end
     end
@@ -870,7 +877,12 @@ local aimStatusLabel = nil
 aimTab:CreateSection("Silent Aim")
 aimTab:CreateParagraph({
     Title = "How it works",
-    Content = "Bullets are redirected to the nearest killable enemy through the normal ShootEvent. Camera and crosshair do not move. Visual tracers also fly to the target instead of the crosshair. Default range is 5000 studs (whole map); walls are ignored. Only enemies without a ForceField are targeted; non-hostile inmates are skipped because the game does not register damage on them.",
+    Content = "Bullets are redirected to the nearest killable enemy through the normal ShootEvent. Camera and crosshair do not move. Visual tracers also fly to the target instead of the crosshair. Default range is 5000 studs (whole map); walls are ignored. Enemies with a ForceField are skipped. As a Guard, targets Criminals and Inmates marked Hostile, Trespassing, EnteredArmory, EquippedHostileTool or PunchedSomeone; innocent inmates are skipped.",
+})
+
+aimTab:CreateParagraph({
+    Title = "Prison Life target rules",
+    Content = "Guards target Criminals and Inmates marked Hostile, Trespassing (illegal area or police office), EnteredArmory, EquippedHostileTool or PunchedSomeone. Dead players and players with a ForceField are always ignored.",
 })
 
 local aimToggle
