@@ -3543,7 +3543,7 @@ UI.selectTab(UI.tabs[1])
 -- 8. ACTIONS, HOOKS, LOOPS, API
 -- ============================================================================
 local function getGlobalEnv()
-    return GENV
+    return GENV or _G
 end
 
 local function copyToClipboard(text)
