@@ -20,7 +20,7 @@
 -- 0. CLEANUP PREVIOUS INSTANCE (full cleanup of the previous run)
 -- ============================================================================
 do
-    local ok, old = pcall(function() return getgenv and getgenv().NexusHub end)
+    local ok, old = pcall(function() return GENV.NexusHub end)
     if ok and type(old) == "table" and type(old.Unload) == "function" then
         pcall(old.Unload)
     end
@@ -54,7 +54,7 @@ do
         end
     end)
     pcall(function()
-        local orig = getgenv and getgenv().NexusHub_OrigTargetCFrame
+        local orig = GENV.NexusHub_OrigTargetCFrame
         if type(orig) ~= "function" then return end
         local rs = game:GetService("ReplicatedStorage")
         local cs = rs:FindFirstChild("ClientServices")
@@ -84,6 +84,8 @@ local StarterGui = game:GetService("StarterGui")
 local LP = Players.LocalPlayer
 local PLACE_ID = 142823291
 local VERSION = "3.3"
+
+local GENV = _G
 
 local function getGuiParent()
     if type(gethui) == "function" then
@@ -251,15 +253,15 @@ function Config.read()
         local ok, data = pcall(function() return HttpService:JSONDecode(raw) end)
         if ok and type(data) == "table" then return data end
     end
-    if getgenv then
-        local ok, cached = pcall(function() return getgenv()[Config.GenvKey] end)
+    if GENV then
+        local ok, cached = pcall(function() return GENV[Config.GenvKey] end)
         if ok and type(cached) == "table" then return cached end
     end
     return nil
 end
 
 function Config.write(data)
-    if getgenv then pcall(function() getgenv()[Config.GenvKey] = data end) end
+    if GENV then pcall(function() GENV[Config.GenvKey] = data end) end
     if writefile then
         local ok, enc = pcall(function() return HttpService:JSONEncode(data) end)
         if ok and type(enc) == "string" then pcall(writefile, Config.File, enc) end
@@ -861,13 +863,13 @@ do
         if ok and type(mod) == "table" and type(mod.GetMouseTargetCFrame) == "function" then
             weaponService = mod
             local stored = nil
-            if getgenv then
-                local oks, v = pcall(function() return getgenv().NexusHub_OrigTargetCFrame end)
+            if GENV then
+                local oks, v = pcall(function() return GENV.NexusHub_OrigTargetCFrame end)
                 if oks and type(v) == "function" then stored = v end
             end
             if not stored then
                 stored = mod.GetMouseTargetCFrame
-                if getgenv then pcall(function() getgenv().NexusHub_OrigTargetCFrame = stored end) end
+                if GENV then pcall(function() GENV.NexusHub_OrigTargetCFrame = stored end) end
             end
             originalTargetCFrame = stored
             mod.GetMouseTargetCFrame = function(self, ...)
@@ -3541,11 +3543,7 @@ UI.selectTab(UI.tabs[1])
 -- 8. ACTIONS, HOOKS, LOOPS, API
 -- ============================================================================
 local function getGlobalEnv()
-    if type(getgenv) == "function" then
-        local ok, env = pcall(getgenv)
-        if ok and type(env) == "table" then return env end
-    end
-    return _G
+    return GENV
 end
 
 local function copyToClipboard(text)
