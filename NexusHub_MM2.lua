@@ -2309,7 +2309,7 @@ do
         TextTruncate = Enum.TextTruncate.AtEnd, TextSize = 11, Font = NS.FontS, TextColor3 = NS.T.text, ZIndex = 5,
     }, NS.chip)
 
-    NS.floatBtn
+    NS.floatBtn = nil
 
     NS.showWindow = function()
         NS.window.Visible = true
