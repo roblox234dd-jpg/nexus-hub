@@ -7,7 +7,8 @@
         Targets only enemies without a ForceField. As a Guard, targets
         Criminals and Inmates marked Hostile, Trespassing, EnteredArmory,
         EquippedHostileTool or PunchedSomeone; innocent inmates are skipped.
-      • Realism: miss chance 0–100% (0 = always hit, 100 = always miss),
+      • Realism: miss chance 0–100% (0 = always hit, 100 = always miss; a
+        miss still flies toward the target and passes just beside/past him),
         miss type, max distance, visibility check and hit part.
       • Player ESP: Highlight + name, team, distance and health.
       • Safety: the script does NOT call RequestTeamChange, ArrestPlayer,
@@ -280,13 +281,15 @@ local function makeMissShot(origin, targetPart, missMode, originalShot)
     -- up = right × dir
     local upx, upy, upz = ry * uz - rz * uy, rz * ux - rx * uz, rx * uy - ry * ux
 
-    local lateral = math.max(2.6, dist * 0.045)
+    local lateral = math.clamp(dist * 0.02, 2.0, 3.5)
+    local overshoot = math.clamp(dist * 0.10, 5, 14)
     local side = (math.random() < 0.5) and -1 or 1
-    local vertical = (math.random() * 2 - 1) * lateral * 0.35
+    local vertical = (math.random() * 2 - 1) * lateral * 0.25
+    local along = dist + overshoot
     local missPos = Vector3.new(
-        tx + rx * (lateral * side) + upx * vertical,
-        ty + ry * (lateral * side) + upy * vertical,
-        tz + rz * (lateral * side) + upz * vertical
+        ox + ux * along + rx * (lateral * side) + upx * vertical,
+        oy + uy * along + ry * (lateral * side) + upy * vertical,
+        oz + uz * along + rz * (lateral * side) + upz * vertical
     )
 
     -- hitPart = nil is the normal "miss" format for ShootEvent.
@@ -909,13 +912,13 @@ aimTab:CreateSlider({
 
 aimTab:CreateParagraph({
     Title = "Miss chance",
-    Content = "0% — the bullet always goes to the target. 100% — always miss. At 100% the aimbot intentionally misses.",
+    Content = "0% — the bullet always goes to the target. 100% — always miss: the bullet still flies toward the target and passes just beside/past him. At 100% the aimbot intentionally misses.",
 })
 
 aimTab:CreateDropdown({
     Name = "Miss type",
-    Options = { "Near target", "At crosshair" },
-    CurrentOption = { "Near target" },
+    Options = { "Near miss (past target)", "At crosshair" },
+    CurrentOption = { "Near miss (past target)" },
     Flag = "AimMissMode",
     Callback = function(option)
         local value = type(option) == "table" and option[1] or option
