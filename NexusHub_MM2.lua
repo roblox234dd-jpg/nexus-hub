@@ -1972,19 +1972,19 @@ do
     NS.FontR = FontR
 
     local accentFrames, accentLabels, accentStrokes, accentCustom = {}, {}, {}, {}
-    NS.accentFrames, NS.accentLabels, NS.accentStrokes, NS.accentCustom = accentFrames, accentLabels, accentStrokes, accentCustom
-    NS.function accentFrame(f)
-        NS.accentFrames[#NS.accentFrames + 1] = f
+    accentFrames, accentLabels, accentStrokes, NS.accentCustom = accentFrames, accentLabels, accentStrokes, accentCustom
+    local function accentFrame(f)
+        accentFrames[#accentFrames + 1] = f
         f.BackgroundColor3 = NS.Accent
         return f
     end
-    NS.function accentLabel(l)
-        NS.accentLabels[#NS.accentLabels + 1] = l
+    local function accentLabel(l)
+        accentLabels[#accentLabels + 1] = l
         l.TextColor3 = NS.Accent
         return l
     end
-    NS.function accentStroke(s)
-        NS.accentStrokes[#NS.accentStrokes + 1] = s
+    local function accentStroke(s)
+        accentStrokes[#accentStrokes + 1] = s
         s.Color = NS.Accent
         return s
     end
@@ -1992,7 +1992,7 @@ do
     NS.keybindListening = nil
     NS.keybindRefreshers = {}
     NS.keybindTitles = {}
-    NS.refreshKeybind = NS.function(key)
+    refreshKeybind = function(key)
         local fn = NS.keybindRefreshers[key]
         if fn then pcall(fn) end
     end
@@ -2000,7 +2000,7 @@ do
     local openKeyPicker, rebuildTouchKeys, updateTouchKeys
     NS.openKeyPicker, NS.rebuildTouchKeys, NS.updateTouchKeys = openKeyPicker, rebuildTouchKeys, updateTouchKeys
 
-    NS.displayKeyName = NS.function(name)
+    displayKeyName = function(name)
         local map = {
             RightShift = "RS", LeftShift = "LS", RightControl = "RC", LeftControl = "LC",
             Backspace = "BS", Space = "SP", Return = "ENT", Tab = "TAB", Escape = "ESC",
@@ -2011,7 +2011,7 @@ do
         return name
     end
 
-    NS.setKeybindFor = NS.function(ctrlKey, name)
+    setKeybindFor = function(ctrlKey, name)
         if name ~= nil and name ~= "" then
             local conflicts = {}
             for otherKey, otherBound in pairs(Keybinds) do
@@ -2019,13 +2019,13 @@ do
             end
             for _, otherKey in ipairs(conflicts) do
                 Keybinds[otherKey] = nil
-                NS.refreshKeybind(otherKey)
+                refreshKeybind(otherKey)
             end
             Keybinds[ctrlKey] = name
         else
             Keybinds[ctrlKey] = nil
         end
-        NS.refreshKeybind(ctrlKey)
+        refreshKeybind(ctrlKey)
         if Config and Config.markDirty then Config.markDirty() end
         if NS.rebuildTouchKeys then NS.rebuildTouchKeys() end
         if Notify then
@@ -2038,7 +2038,7 @@ do
     end
 
     -- --- Vector icons (drawn with frames, no emoji / external assets) ----
-    NS.function makeIcon(parent, kind, size, color, z)
+    local function makeIcon(parent, kind, size, color, z)
         size = size or 16
         color = color or NS.T.muted
         z = z or 5
@@ -2048,7 +2048,7 @@ do
         }, parent)
         local s = size / 16
         local frames, strokes = {}, {}
-        NS.function R(x, y, w, h, rad, rot)
+        local function R(x, y, w, h, rad, rot)
             local f = inst("Frame", {
                 BackgroundColor3 = color, BorderSizePixel = 0,
                 Position = UDim2.fromOffset(x * s, y * s), Size = UDim2.fromOffset(w * s, h * s),
@@ -2058,7 +2058,7 @@ do
             frames[#frames + 1] = f
             return f
         end
-        NS.function Outline(x, y, w, h, thick, rad)
+        local function Outline(x, y, w, h, thick, rad)
             local f = inst("Frame", {
                 BackgroundTransparency = 1, Position = UDim2.fromOffset(x * s, y * s),
                 Size = UDim2.fromOffset(w * s, h * s), ZIndex = z + 1,
@@ -2119,7 +2119,7 @@ do
         else
             Outline(3, 3, 10, 10, 1.5, 2)
         end
-        NS.function setColor(c)
+        local function setColor(c)
             for _, f in ipairs(frames) do f.BackgroundColor3 = c end
             for _, st in ipairs(strokes) do st.Color = c end
         end
@@ -2141,7 +2141,7 @@ do
     NS.activeTab = nil
     local selectTab
 
-    NS.function updateTabs()
+    local function updateTabs()
         for _, tab in ipairs(NS.Tabs) do
             local active = (tab == NS.activeTab)
             tab.bar.Visible = active
@@ -2159,7 +2159,7 @@ do
     NS.HEAD_H = 60
     NS.FOOT_H = 30
 
-    NS.fitScaleFor = NS.function(vp)
+    fitScaleFor = function(vp)
         local sx = (vp.X * 0.94) / NS.WIN_W
         local sy = (vp.Y * 0.92) / WIN_H
         return math.clamp(math.min(sx, sy, 1), 0.5, 1)
@@ -2176,7 +2176,7 @@ do
     }, NS.screen)
     corner(NS.window, 16)
     stroke(NS.window, NS.T.stroke, 1, 0.2)
-    NS.winScale = inst("UIScale", { Scale = NS.fitScaleFor(NS.vp0) }, NS.window)
+    NS.winScale = inst("UIScale", { Scale = fitScaleFor(NS.vp0) }, NS.window)
     NS.userMoved = false
 
     -- soft accent NS.glow at the top
@@ -2192,7 +2192,7 @@ do
             NumberSequenceKeypoint.new(1, 1),
         }),
     }, NS.glow)
-    NS.accentCustom[#NS.accentCustom + 1] = NS.function(a)
+    NS.accentCustom[#NS.accentCustom + 1] = function(a)
         NS.glowGrad.Color = ColorSequence.new(a)
     end
 
@@ -2311,24 +2311,24 @@ do
 
     NS.floatBtn
 
-    NS.showWindow = NS.function()
+    NS.showWindow = function()
         NS.window.Visible = true
         if NS.floatBtn then NS.floatBtn.Visible = false end
         NS.winScale.Scale = 0.95
         TweenService:Create(NS.winScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
     end
 
-    NS.hideWindow = NS.function()
+    NS.hideWindow = function()
         NS.window.Visible = false
         if NS.floatBtn then NS.floatBtn.Visible = true end
     end
 
-    NS.toggleWindow = NS.function()
+    NS.toggleWindow = function()
         if NS.window.Visible then NS.hideWindow() else NS.showWindow() end
     end
 
     do
-        NS.function makeWinBtn(iconKind, rightOffset, hoverColor, onClick)
+        local function makeWinBtn(iconKind, rightOffset, hoverColor, onClick)
             local b = inst("TextButton", {
                 Text = "", AutoButtonColor = false, Position = UDim2.new(1, rightOffset, 0.5, -15),
                 Size = UDim2.fromOffset(30, 30), BackgroundColor3 = NS.T.card, BackgroundTransparency = 0.2,
@@ -2337,21 +2337,21 @@ do
             corner(b, 9)
             local ic, tint = makeIcon(b, iconKind, 14, NS.T.muted, 6)
             ic.Position = UDim2.fromOffset(8, 8)
-            b.MouseEnter:Connect(NS.function()
+            b.MouseEnter:Connect(function()
                 b.BackgroundTransparency = 0
                 b.BackgroundColor3 = hoverColor
                 tint(NS.T.text)
             end)
-            b.MouseLeave:Connect(NS.function()
+            b.MouseLeave:Connect(function()
                 b.BackgroundTransparency = 0.2
                 b.BackgroundColor3 = NS.T.card
                 tint(NS.T.muted)
             end)
-            b.MouseButton1Click:Connect(NS.function() pcall(onClick) end)
+            b.MouseButton1Click:Connect(function() pcall(onClick) end)
             return b
         end
         makeWinBtn("min", -78, NS.T.cardHover, NS.hideWindow)
-        makeWinBtn("close", -42, Color3.fromRGB(122, 42, 50), NS.function() Unload() end)
+        makeWinBtn("close", -42, Color3.fromRGB(122, 42, 50), function() Unload() end)
     end
 
     inst("Frame", {
@@ -2362,21 +2362,21 @@ do
     -- NS.window dragging
     do
         local dragging, dragStart, dragOrigin = false, nil, nil
-        NS.header.InputBegan:Connect(NS.function(input)
+        NS.header.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = true
                 dragStart = input.Position
                 dragOrigin = NS.window.AbsolutePosition
             end
         end)
-        trackConnection(UserInputService.InputChanged:Connect(NS.function(input)
+        trackConnection(UserInputService.InputChanged:Connect(function(input)
             if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
                 local delta = input.Position - dragStart
                 if delta.Magnitude > 2 then NS.userMoved = true end
                 NS.window.Position = UDim2.fromOffset(dragOrigin.X + delta.X, dragOrigin.Y + delta.Y)
             end
         end))
-        trackConnection(UserInputService.InputEnded:Connect(NS.function(input)
+        trackConnection(UserInputService.InputEnded:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = false
             end
@@ -2384,10 +2384,10 @@ do
     end
 
     do
-        NS.function relayoutWindow()
+        local function relayoutWindow()
             local cam = Workspace.CurrentCamera
             local vp = cam and cam.ViewportSize or NS.vp0
-            local s = NS.fitScaleFor(vp)
+            local s = fitScaleFor(vp)
             NS.winScale.Scale = s
             if not NS.userMoved then
                 local x = math.max(4, math.floor((vp.X - NS.WIN_W * s) / 2))
@@ -2395,7 +2395,7 @@ do
                 NS.window.Position = UDim2.fromOffset(x, y)
             end
         end
-        NS.function bindCam()
+        local function bindCam()
             local cam = Workspace.CurrentCamera
             if cam then
                 trackConnection(cam:GetPropertyChangedSignal("ViewportSize"):Connect(relayoutWindow))
@@ -2427,7 +2427,7 @@ do
     }, NS.footer)
 
     -- --- Components ----------------------------------------------------
-    NS.addRow = NS.function(tab, height, searchable, title)
+    addRow = function(tab, height, searchable, title)
         tab.order = tab.order + 1
         local row = inst("Frame", {
             Name = "Row", Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = NS.T.card,
@@ -2444,7 +2444,7 @@ do
         return row, info
     end
 
-    NS.function UI.createTab(id, title, icon, subtitle)
+    function UI.createTab(id, title, icon, subtitle)
         local frame = inst("ScrollingFrame", {
             Name = "Tab_" .. id, Position = UDim2.fromOffset(NS.SIDE_W, NS.HEAD_H),
             Size = UDim2.new(1, -NS.SIDE_W, 1, -(NS.HEAD_H + NS.FOOT_H)),
@@ -2487,22 +2487,22 @@ do
         }, btn)
         tab.btn, tab.bar, tab.iconTint, tab.titleLbl = btn, bar, iconTint, titleLbl
 
-        btn.MouseEnter:Connect(NS.function()
+        btn.MouseEnter:Connect(function()
             if tab ~= NS.activeTab then
                 btn.BackgroundColor3 = NS.T.cardHover
                 btn.BackgroundTransparency = 0.25
             end
         end)
-        btn.MouseLeave:Connect(NS.function()
+        btn.MouseLeave:Connect(function()
             if tab ~= NS.activeTab then btn.BackgroundTransparency = 1 end
         end)
-        btn.MouseButton1Click:Connect(NS.function()
+        btn.MouseButton1Click:Connect(function()
             if NS.selectTab then NS.selectTab(tab) end
         end)
         return tab
     end
 
-    NS.function UI.section(tab, title)
+    function UI.section(tab, title)
         tab.order = tab.order + 1
         local hdr = inst("Frame", {
             Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, LayoutOrder = tab.order, ZIndex = 2,
@@ -2521,9 +2521,9 @@ do
         tab.currentSection = sec
     end
 
-    NS.function UI.toggle(tab, title, desc, key)
+    function UI.toggle(tab, title, desc, key)
         local hasDesc = desc ~= nil and desc ~= ""
-        local row = NS.addRow(tab, hasDesc and 54 or 42, true, title)
+        local row = addRow(tab, hasDesc and 54 or 42, true, title)
         inst("TextLabel", {
             Text = title, BackgroundTransparency = 1, Position = UDim2.fromOffset(14, hasDesc and 9 or 0),
             Size = UDim2.new(1, -136, 0, hasDesc and 18 or 42), TextXAlignment = Enum.TextXAlignment.Left,
@@ -2547,7 +2547,7 @@ do
         }, row)
         corner(kbBtn, 7)
         local kbStroke = stroke(kbBtn, NS.T.strokeSoft, 1, 0.2)
-        NS.function paintKb()
+        local function paintKb()
             local listening = (NS.keybindListening == key)
             local bound = Keybinds[key]
             if listening then
@@ -2573,7 +2573,7 @@ do
         paintKb()
         NS.keybindTitles[key] = title
         NS.keybindRefreshers[key] = paintKb
-        kbBtn.MouseButton1Click:Connect(NS.function()
+        kbBtn.MouseButton1Click:Connect(function()
             if isTouchDevice then
                 NS.keybindListening = nil
                 if NS.openKeyPicker then NS.openKeyPicker(key) end
@@ -2585,13 +2585,13 @@ do
             else
                 NS.keybindListening = key
             end
-            if prev and prev ~= key then NS.refreshKeybind(prev) end
+            if prev and prev ~= key then refreshKeybind(prev) end
             paintKb()
         end)
-        kbBtn.MouseButton2Click:Connect(NS.function()
+        kbBtn.MouseButton2Click:Connect(function()
             if Keybinds[key] or NS.keybindListening == key then
                 NS.keybindListening = nil
-                NS.setKeybindFor(key, nil)
+                setKeybindFor(key, nil)
             end
         end)
 
@@ -2608,13 +2608,13 @@ do
         corner(knob, 8)
 
         local value = stateGet(key) and true or false
-        NS.function paint(v)
+        local function paint(v)
             sw.BackgroundColor3 = v and NS.Accent or NS.T.off
             knob.Position = v and UDim2.new(1, -19, 0.5, 0) or UDim2.new(0, 3, 0.5, 0)
         end
         paint(value)
 
-        NS.function apply(v, fire)
+        local function apply(v, fire)
             value = v and true or false
             stateSet(key, value)
             TweenService:Create(sw, TweenInfo.new(0.14), { BackgroundColor3 = value and NS.Accent or NS.T.off }):Play()
@@ -2626,19 +2626,19 @@ do
             Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 1, 0), ZIndex = 5,
         }, row)
-        click.MouseButton1Click:Connect(NS.function() apply(not value, true) end)
-        click.MouseEnter:Connect(NS.function() row.BackgroundColor3 = NS.T.cardHover end)
-        click.MouseLeave:Connect(NS.function() row.BackgroundColor3 = NS.T.card end)
+        click.MouseButton1Click:Connect(function() apply(not value, true) end)
+        click.MouseEnter:Connect(function() row.BackgroundColor3 = NS.T.cardHover end)
+        click.MouseLeave:Connect(function() row.BackgroundColor3 = NS.T.card end)
 
-        NS.accentCustom[#NS.accentCustom + 1] = NS.function(a)
+        NS.accentCustom[#NS.accentCustom + 1] = function(a)
             if value then sw.BackgroundColor3 = a end
         end
-        Controls[key] = { set = NS.function(v) apply(v, true) end, get = NS.function() return value end }
+        Controls[key] = { set = function(v) apply(v, true) end, get = function() return value end }
         ToggleKeys[#ToggleKeys + 1] = key
     end
 
-    NS.function UI.slider(tab, title, key, min, max, step, suffix)
-        local row = NS.addRow(tab, 60, true, title)
+    function UI.slider(tab, title, key, min, max, step, suffix)
+        local row = addRow(tab, 60, true, title)
         inst("TextLabel", {
             Text = title, BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 10),
             Size = UDim2.new(1, -122, 0, 18), TextXAlignment = Enum.TextXAlignment.Left,
@@ -2683,18 +2683,18 @@ do
             local dot = string.find(s, ".", 1, true)
             if dot then dec = math.min(#s - dot, 3) end
         end
-        NS.function format(v)
+        local function format(v)
             if dec == 0 then return tostring(math.floor(v + 0.5)) .. (suffix or "") end
             return string.format("%." .. dec .. "f", v) .. (suffix or "")
         end
-        NS.function visual(v)
+        local function visual(v)
             local pct = (max > min) and ((v - min) / (max - min)) or 0
             pct = math.clamp(pct, 0, 1)
             fill.Size = UDim2.new(pct, 0, 1, 0)
             knob.Position = UDim2.new(pct, 0, 0.5, 0)
             valLbl.Text = format(v)
         end
-        NS.function setValue(v, fire)
+        local function setValue(v, fire)
             v = math.clamp(v, min, max)
             if step and step > 0 then
                 v = math.floor((v - min) / step + 0.5) * step + min
@@ -2707,7 +2707,7 @@ do
         end
 
         local dragConn, endConn
-        NS.function stopDrag()
+        local function stopDrag()
             if dragConn then
                 untrackConnection(dragConn)
                 dragConn:Disconnect()
@@ -2719,23 +2719,23 @@ do
                 endConn = nil
             end
         end
-        NS.function valueFromX(x)
+        local function valueFromX(x)
             local ax = track.AbsolutePosition.X
             local aw = track.AbsoluteSize.X
             if aw <= 0 then return value end
             local pct = math.clamp((x - ax) / aw, 0, 1)
             return min + (max - min) * pct
         end
-        hit.InputBegan:Connect(NS.function(input)
+        hit.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 setValue(valueFromX(input.Position.X), true)
                 stopDrag()
-                dragConn = trackConnection(UserInputService.InputChanged:Connect(NS.function(inp)
+                dragConn = trackConnection(UserInputService.InputChanged:Connect(function(inp)
                     if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
                         setValue(valueFromX(inp.Position.X), true)
                     end
                 end))
-                endConn = trackConnection(UserInputService.InputEnded:Connect(NS.function(inp)
+                endConn = trackConnection(UserInputService.InputEnded:Connect(function(inp)
                     if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
                         stopDrag()
                     end
@@ -2744,13 +2744,13 @@ do
         end)
 
         setValue(value, false)
-        Controls[key] = { set = NS.function(v) setValue(v, true) end, get = NS.function() return value end }
+        Controls[key] = { set = function(v) setValue(v, true) end, get = function() return value end }
     end
 
-    NS.function UI.button(tab, title, desc, style, action)
+    function UI.button(tab, title, desc, style, action)
         local hasDesc = desc ~= nil and desc ~= ""
         local h = hasDesc and 56 or 46
-        local row = NS.addRow(tab, h, true, title)
+        local row = addRow(tab, h, true, title)
         local btn = inst("TextButton", {
             Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 1, 0), ZIndex = 5,
@@ -2789,23 +2789,23 @@ do
             if descLbl then descLbl.TextColor3 = Color3.fromRGB(212, 138, 138) end
             arrowTint(Color3.fromRGB(255, 156, 156))
         end
-        btn.MouseEnter:Connect(NS.function()
+        btn.MouseEnter:Connect(function()
             row.BackgroundTransparency = 0
             if style == "normal" then row.BackgroundColor3 = NS.T.cardHover end
         end)
-        btn.MouseLeave:Connect(NS.function()
+        btn.MouseLeave:Connect(function()
             row.BackgroundTransparency = baseTransparency
             if style == "normal" then row.BackgroundColor3 = NS.T.card end
         end)
-        btn.MouseButton1Click:Connect(NS.function()
+        btn.MouseButton1Click:Connect(function()
             local fn = Actions[action]
             if fn then pcall(fn) end
         end)
     end
 
-    NS.function UI.dropdown(tab, title, desc, key, options)
+    function UI.dropdown(tab, title, desc, key, options)
         local hasDesc = desc ~= nil and desc ~= ""
-        local row = NS.addRow(tab, hasDesc and 54 or 44, true, title)
+        local row = addRow(tab, hasDesc and 54 or 44, true, title)
         inst("TextLabel", {
             Text = title, BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 9),
             Size = UDim2.new(1, -172, 0, 18), TextXAlignment = Enum.TextXAlignment.Left,
@@ -2832,16 +2832,16 @@ do
         }, pill)
         local arrowBox, arrowTint = makeIcon(pill, "chevron", 10, NS.Accent, 4)
         arrowBox.Position = UDim2.new(1, -22, 0.5, -5)
-        NS.accentCustom[#NS.accentCustom + 1] = NS.function(a) arrowTint(a) end
+        NS.accentCustom[#NS.accentCustom + 1] = function(a) arrowTint(a) end
         local click = inst("TextButton", {
             Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 1, 0), ZIndex = 5,
         }, row)
-        click.MouseEnter:Connect(NS.function() row.BackgroundColor3 = NS.T.cardHover end)
-        click.MouseLeave:Connect(NS.function() row.BackgroundColor3 = NS.T.card end)
+        click.MouseEnter:Connect(function() row.BackgroundColor3 = NS.T.cardHover end)
+        click.MouseLeave:Connect(function() row.BackgroundColor3 = NS.T.card end)
 
-        NS.function getOptions()
-            if type(options) == "NS.function" then
+        local function getOptions()
+            if type(options) == "function" then
                 local ok, res = pcall(options)
                 if ok and type(res) == "table" and #res > 0 then return res end
                 return { "-" }
@@ -2849,12 +2849,12 @@ do
             if type(options) == "table" and #options > 0 then return options end
             return { "-" }
         end
-        NS.function apply(v, fire)
+        local function apply(v, fire)
             stateSet(key, v)
             pillLbl.Text = tostring(v)
             if fire and Hooks[key] then pcall(Hooks[key], v) end
         end
-        NS.function refreshLabel()
+        local function refreshLabel()
             local list = getOptions()
             local current = stateGet(key)
             local found = false
@@ -2867,7 +2867,7 @@ do
                 pillLbl.Text = tostring(current)
             end
         end
-        click.MouseButton1Click:Connect(NS.function()
+        click.MouseButton1Click:Connect(function()
             local list = getOptions()
             local current = stateGet(key)
             local idx = 1
@@ -2879,12 +2879,12 @@ do
         end)
         refreshLabel()
         DropdownRefreshers[#DropdownRefreshers + 1] = refreshLabel
-        Controls[key] = { set = NS.function(v) apply(v, true) end, get = NS.function() return stateGet(key) end }
+        Controls[key] = { set = function(v) apply(v, true) end, get = function() return stateGet(key) end }
     end
 
-    NS.function UI.card(tab, title, lines)
+    function UI.card(tab, title, lines)
         local rowH = 30 + #lines * 22 + 8
-        local row = NS.addRow(tab, rowH, false, title)
+        local row = addRow(tab, rowH, false, title)
         inst("TextLabel", {
             Text = string.upper(title), BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 10),
             Size = UDim2.new(1, -28, 0, 12), TextXAlignment = Enum.TextXAlignment.Left,
@@ -2906,7 +2906,7 @@ do
             }, row)
             valueLabels[i] = v
         end
-        NS.function refresh()
+        local function refresh()
             for i, line in ipairs(lines) do
                 local ok, val = pcall(line.get)
                 local lbl = valueLabels[i]
@@ -2934,7 +2934,7 @@ do
     }, NS.touchKeypad)
     NS.touchButtons = {}
 
-    NS.updateTouchKeys = NS.function()
+    NS.updateTouchKeys = function()
         if not State.UI.TouchKeys then
             NS.touchKeypad.Visible = false
             return
@@ -2950,7 +2950,7 @@ do
         end
     end
 
-    NS.rebuildTouchKeys = NS.function()
+    NS.rebuildTouchKeys = function()
         for _, tb in ipairs(NS.touchButtons) do
             if tb.btn then tb.btn:Destroy() end
         end
@@ -2961,7 +2961,7 @@ do
                 keys[#keys + 1] = { key = ctrlKey, name = bound }
             end
         end
-        table.sort(keys, NS.function(a, b) return a.key < b.key end)
+        table.sort(keys, function(a, b) return a.key < b.key end)
         for i, entry in ipairs(keys) do
             local ctrlKey = entry.key
             local btn = inst("TextButton", {
@@ -2972,10 +2972,10 @@ do
             corner(btn, 11)
             local st = stroke(btn, NS.T.stroke, 1.5, 0.4)
             local lbl = inst("TextLabel", {
-                Text = NS.displayKeyName(entry.name), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0),
+                Text = displayKeyName(entry.name), BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 0),
                 TextSize = 15, Font = NS.FontB, TextColor3 = NS.T.text, ZIndex = 47,
             }, btn)
-            btn.MouseButton1Click:Connect(NS.function()
+            btn.MouseButton1Click:Connect(function()
                 local ctrl = Controls[ctrlKey]
                 if ctrl and ctrl.get and ctrl.set then
                     ctrl.set(not ctrl.get())
@@ -3007,7 +3007,7 @@ do
         TextXAlignment = Enum.TextXAlignment.Left, TextSize = 10, Font = NS.FontR, TextColor3 = NS.T.muted, ZIndex = 71,
     }, NS.picker)
     NS.pickerTarget = nil
-    NS.closeKeyPicker = NS.function()
+    closeKeyPicker = function()
         NS.pickerTarget = nil
         NS.picker.Visible = false
     end
@@ -3025,18 +3025,18 @@ do
             }, NS.picker)
             corner(b, 8)
             local bs = stroke(b, NS.T.strokeSoft, 1, 0.2)
-            b.MouseEnter:Connect(NS.function()
+            b.MouseEnter:Connect(function()
                 b.BackgroundColor3 = NS.T.cardHover
                 bs.Color = NS.Accent
             end)
-            b.MouseLeave:Connect(NS.function()
+            b.MouseLeave:Connect(function()
                 b.BackgroundColor3 = NS.T.bg
                 bs.Color = NS.T.strokeSoft
             end)
-            b.MouseButton1Click:Connect(NS.function()
+            b.MouseButton1Click:Connect(function()
                 local target = NS.pickerTarget
-                NS.closeKeyPicker()
-                if target then NS.setKeybindFor(target, ch) end
+                closeKeyPicker()
+                if target then setKeybindFor(target, ch) end
             end)
         end
         local clearBtn = inst("TextButton", {
@@ -3046,10 +3046,10 @@ do
         }, NS.picker)
         corner(clearBtn, 8)
         stroke(clearBtn, NS.T.strokeSoft, 1, 0.2)
-        clearBtn.MouseButton1Click:Connect(NS.function()
+        clearBtn.MouseButton1Click:Connect(function()
             local target = NS.pickerTarget
-            NS.closeKeyPicker()
-            if target then NS.setKeybindFor(target, nil) end
+            closeKeyPicker()
+            if target then setKeybindFor(target, nil) end
         end)
         local cancelBtn = inst("TextButton", {
             Text = "Cancel", AutoButtonColor = false, Position = UDim2.fromOffset(200, 204),
@@ -3058,23 +3058,23 @@ do
         }, NS.picker)
         corner(cancelBtn, 8)
         stroke(cancelBtn, NS.T.strokeSoft, 1, 0.2)
-        cancelBtn.MouseButton1Click:Connect(NS.function() NS.closeKeyPicker() end)
+        cancelBtn.MouseButton1Click:Connect(function() closeKeyPicker() end)
     end
-    NS.openKeyPicker = NS.function(ctrlKey)
+    NS.openKeyPicker = function(ctrlKey)
         NS.pickerTarget = ctrlKey
         NS.pickerTitle.Text = "Key for: " .. (NS.keybindTitles[ctrlKey] or ctrlKey)
         NS.picker.Visible = true
     end
 
     -- --- Search --------------------------------------------------------
-    NS.tabMatches = NS.function(tab, q)
+    tabMatches = function(tab, q)
         for _, row in ipairs(tab.rows) do
             if row.searchable and string.find(row.titleLower, q, 1, true) then return true end
         end
         return false
     end
 
-    NS.applyFilter = NS.function(query)
+    applyFilter = function(query)
         local q = string.lower(query or "")
         q = string.gsub(q, "^%s+", "")
         q = string.gsub(q, "%s+$", "")
@@ -3087,9 +3087,9 @@ do
             updateTabs()
             return
         end
-        if not NS.activeTab or not NS.tabMatches(NS.activeTab, q) then
+        if not NS.activeTab or not tabMatches(NS.activeTab, q) then
             for _, tab in ipairs(NS.Tabs) do
-                if NS.tabMatches(tab, q) then
+                if tabMatches(tab, q) then
                     NS.activeTab = tab
                     NS.tabTitle.Text = tab.title
                     NS.tabSub.Text = tab.subtitle
@@ -3116,7 +3116,7 @@ do
         updateTabs()
     end
 
-    NS.selectTab = NS.function(tab)
+    NS.selectTab = function(tab)
         NS.activeTab = tab
         if NS.searchBox.Text ~= "" then NS.searchBox.Text = "" end
         for _, t in ipairs(NS.Tabs) do
@@ -3130,8 +3130,8 @@ do
         tab.frame.CanvasPosition = Vector2.new(0, 0)
     end
 
-    NS.searchBox:GetPropertyChangedSignal("Text"):Connect(NS.function()
-        NS.applyFilter(NS.searchBox.Text)
+    NS.searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        applyFilter(NS.searchBox.Text)
     end)
 
     -- --- Floating button -----------------------------------------------
@@ -3150,19 +3150,19 @@ do
 
     do
         local floatDrag = nil
-        NS.floatBtn.InputBegan:Connect(NS.function(input)
+        NS.floatBtn.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 floatDrag = { start = input.Position, origin = NS.floatBtn.AbsolutePosition, moved = false }
             end
         end)
-        trackConnection(UserInputService.InputChanged:Connect(NS.function(input)
+        trackConnection(UserInputService.InputChanged:Connect(function(input)
             if floatDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
                 local delta = input.Position - floatDrag.start
                 if delta.Magnitude > 5 then floatDrag.moved = true end
                 NS.floatBtn.Position = UDim2.fromOffset(floatDrag.origin.X + delta.X, floatDrag.origin.Y + delta.Y)
             end
         end))
-        trackConnection(UserInputService.InputEnded:Connect(NS.function(input)
+        trackConnection(UserInputService.InputEnded:Connect(function(input)
             if floatDrag and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
                 local moved = floatDrag.moved
                 floatDrag = nil
@@ -3171,7 +3171,7 @@ do
         end))
     end
 
-    trackConnection(UserInputService.InputBegan:Connect(NS.function(input, processed)
+    trackConnection(UserInputService.InputBegan:Connect(function(input, processed)
         if processed then return end
         if NS.keybindListening then
             local keyCode = input.KeyCode
@@ -3179,16 +3179,16 @@ do
             local target = NS.keybindListening
             if keyCode == Enum.KeyCode.Escape then
                 NS.keybindListening = nil
-                NS.refreshKeybind(target)
+                refreshKeybind(target)
                 return
             end
             if keyCode == Enum.KeyCode.Backspace or keyCode == Enum.KeyCode.Delete then
                 NS.keybindListening = nil
-                NS.setKeybindFor(target, nil)
+                setKeybindFor(target, nil)
                 return
             end
             NS.keybindListening = nil
-            NS.setKeybindFor(target, keyCode.Name)
+            setKeybindFor(target, keyCode.Name)
             return
         end
         if input.KeyCode == Enum.KeyCode.RightShift then
@@ -3211,13 +3211,13 @@ do
     -- --- Notifications -------------------------------------------------
     do
         local activeToasts = {}
-        NS.function layoutToasts()
+        local function layoutToasts()
             for i, t in ipairs(activeToasts) do
                 local target = UDim2.new(1, -14, 0, 14 + (i - 1) * 66)
                 TweenService:Create(t.frame, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = target }):Play()
             end
         end
-        Notify = NS.function(title, text, color, duration)
+        Notify = function(title, text, color, duration)
             if not Running then return end
             if State.UI.Notifications == false then return end
             color = color or NS.Accent
@@ -3244,7 +3244,7 @@ do
             }, frame)
             activeToasts[#activeToasts + 1] = { frame = frame }
             layoutToasts()
-            task.delay(duration or 3.5, NS.function()
+            task.delay(duration or 3.5, function()
                 local idx = nil
                 for i, t in ipairs(activeToasts) do
                     if t.frame == frame then idx = i break end
@@ -3253,7 +3253,7 @@ do
                 table.remove(activeToasts, idx)
                 TweenService:Create(frame, TweenInfo.new(0.2), { Position = UDim2.new(1, 350, 0, frame.Position.Y.Offset) }):Play()
                 layoutToasts()
-                task.delay(0.25, NS.function()
+                task.delay(0.25, function()
                     if frame then frame:Destroy() end
                 end)
             end)
@@ -3270,36 +3270,36 @@ do
     UI.screen = NS.screen
     UI.notifyGui = NS.notifyGui
     UI.scene = NS.scene
-    UI.isVisible = NS.function() return NS.window.Visible end
+    UI.isVisible = function() return NS.window.Visible end
 
-    NS.function UI.SetKeybind(key, keyName)
+    function UI.SetKeybind(key, keyName)
         if not NS.keybindRefreshers[key] then return false end
-        NS.setKeybindFor(key, keyName)
+        setKeybindFor(key, keyName)
         return true
     end
-    UI.refreshTouchKeys = NS.function() NS.rebuildTouchKeys() end
-    UI.updateTouchKeys = NS.function() NS.updateTouchKeys() end
-    UI.openKeyPicker = NS.function(key) NS.openKeyPicker(key) end
-    UI.closeKeyPicker = NS.function() NS.closeKeyPicker() end
+    UI.refreshTouchKeys = function() NS.rebuildTouchKeys() end
+    UI.updateTouchKeys = function() NS.updateTouchKeys() end
+    UI.openKeyPicker = function(key) NS.openKeyPicker(key) end
+    UI.closeKeyPicker = function() closeKeyPicker() end
 
-    NS.function UI.setAccent(name)
+    function UI.setAccent(name)
         if not NS.Accents[name] then return end
         State.UI.Accent = name
         NS.Accent = NS.Accents[name]
-        for _, f in ipairs(NS.accentFrames) do
+        for _, f in ipairs(accentFrames) do
             if f and f.Parent then f.BackgroundColor3 = NS.Accent end
         end
-        for _, l in ipairs(NS.accentLabels) do
+        for _, l in ipairs(accentLabels) do
             if l and l.Parent then l.TextColor3 = NS.Accent end
         end
-        for _, s in ipairs(NS.accentStrokes) do
+        for _, s in ipairs(accentStrokes) do
             if s and s.Parent then s.Color = NS.Accent end
         end
         for _, fn in ipairs(NS.accentCustom) do pcall(fn, NS.Accent) end
         updateTabs()
     end
 
-    NS.function UI.updateStatus(roleText, roleCol, roundText, roundCol, statsText, playerName)
+    function UI.updateStatus(roleText, roleCol, roundText, roundCol, statsText, playerName)
         NS.statusDot.BackgroundColor3 = roleCol
         NS.statusRole.Text = roleText
         NS.statusRole.TextColor3 = roleCol
