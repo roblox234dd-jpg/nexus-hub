@@ -2516,7 +2516,7 @@ do
             Size = UDim2.new(1, -13, 1, 0), TextXAlignment = Enum.TextXAlignment.Left,
             TextSize = 11, Font = NS.FontB, TextColor3 = NS.T.muted, ZIndex = 3,
         }, hdr)
-        local sec = { NS.header = hdr, rows = {} }
+        local sec = { header = hdr, rows = {} }
         tab.sections[#tab.sections + 1] = sec
         tab.currentSection = sec
     end
@@ -3374,11 +3374,11 @@ do
         NS.chipName.Text = playerName
     end
     NS.scene = {
-        NS.window = NS.window, NS.header = NS.header, NS.footer = NS.footer, NS.sidebar = NS.sidebar, NS.navList = NS.navList,
-        NS.searchWrap = NS.searchWrap, NS.searchBox = NS.searchBox, NS.statusCard = NS.statusCard, NS.statusDot = NS.statusDot,
-        NS.statusRole = NS.statusRole, NS.statusRound = NS.statusRound, NS.statusStats = NS.statusStats, NS.tabTitle = NS.tabTitle,
-        NS.tabSub = NS.tabSub, NS.chip = NS.chip, NS.chipDot = NS.chipDot, NS.chipName = NS.chipName, NS.glow = NS.glow, NS.glowGrad = NS.glowGrad,
-        NS.logo = NS.logo, NS.winScale = NS.winScale, NS.picker = NS.picker, NS.pickerTitle = NS.pickerTitle, NS.touchKeypad = NS.touchKeypad,
+        window = NS.window, header = NS.header, footer = NS.footer, sidebar = NS.sidebar, navList = NS.navList,
+        searchWrap = NS.searchWrap, searchBox = NS.searchBox, statusCard = NS.statusCard, statusDot = NS.statusDot,
+        statusRole = NS.statusRole, statusRound = NS.statusRound, statusStats = NS.statusStats, tabTitle = NS.tabTitle,
+        tabSub = NS.tabSub, chip = NS.chip, chipDot = NS.chipDot, chipName = NS.chipName, glow = NS.glow, glowGrad = NS.glowGrad,
+        logo = NS.logo, winScale = NS.winScale, picker = NS.picker, pickerTitle = NS.pickerTitle, touchKeypad = NS.touchKeypad,
     }
     NS.rebuildTouchKeys()
     end
