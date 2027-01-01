@@ -85,16 +85,7 @@ local LP = Players.LocalPlayer
 local PLACE_ID = 142823291
 local VERSION = "3.3"
 
-local GENV = {}
-do
-    local g = rawget(_G, "getgenv")
-    local ok, env = false, nil
-    if type(g) == "function" then
-        ok, env = pcall(g)
-    end
-    if ok and type(env) == "table" then GENV = env
-    elseif type(_G) == "table" then GENV = _G end
-end
+local GENV = _G
 
 local function getGuiParent()
     if type(gethui) == "function" then
