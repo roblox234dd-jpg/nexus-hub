@@ -86,13 +86,17 @@ local PLACE_ID = 142823291
 local VERSION = "3.3"
 
 local function getGuiParent()
-    if gethui then
+    if type(gethui) == "function" then
         local ok, hui = pcall(gethui)
         if ok and hui then return hui end
     end
     local ok, cg = pcall(function() return game:GetService("CoreGui") end)
-    if ok and cg then return cg end
-    return LP:WaitForChild("PlayerGui")
+    if ok and cg then
+        local okp, has = pcall(function() return cg:FindFirstChild("NexusHub") ~= nil end)
+        if okp then return cg end
+    end
+    local pg = LP:FindFirstChild("PlayerGui") or LP:WaitForChild("PlayerGui")
+    return pg
 end
 
 local guiParent = getGuiParent()
@@ -691,11 +695,13 @@ local function fetchServers()
     local url = "https://games.roblox.com/v1/games/" .. PLACE_ID .. "/servers/Public?sortOrder=Asc&limit=100&excludeFullGames=true"
     local body = nil
     pcall(function()
-        if type(request) == "function" then
+        if type(game.HttpGet) == "function" then
+            body = game:HttpGet(url)
+        end
+        if not body and type(request) == "function" then
             local res = request({ Url = url, Method = "GET" })
             if res and res.Body then body = res.Body end
         end
-        if not body then body = game:HttpGet(url) end
     end)
     if not body then return {} end
     local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
@@ -3403,7 +3409,7 @@ UI.card(tab_home, "Server Info", {
     { label = "Job ID", get = function() return string.sub(game.JobId, 1, 13) .. '...' end },
     { label = "Players", get = function() return tostring(#Players:GetPlayers()) end },
     { label = "Mode", get = function() return tostring(Workspace:GetAttribute('GameMode') or 'Classic') end },
-    { label = "Executor", get = function() return identifyexecutor and identifyexecutor() or 'Unknown' end },
+    { label = "Executor", get = function() return (function() local ok, n = pcall(function() return identifyexecutor and identifyexecutor() or 'Unknown' end) return ok and tostring(n) or 'Unknown' end)() end },
 })
 UI.section(tab_home, "Quick Actions")
 UI.button(tab_home, "Copy Job ID", "Copy current server Job ID", "normal", "copy_job")
@@ -3530,6 +3536,14 @@ UI.selectTab(UI.tabs[1])
 -- ============================================================================
 -- 8. ACTIONS, HOOKS, LOOPS, API
 -- ============================================================================
+local function getGlobalEnv()
+    if type(getgenv) == "function" then
+        local ok, env = pcall(getgenv)
+        if ok and type(env) == "table" then return env end
+    end
+    return _G
+end
+
 local function copyToClipboard(text)
     if setclipboard then
         local ok = pcall(setclipboard, text)
@@ -3868,7 +3882,7 @@ Unload = function()
     table.clear(Keybinds)
     pcall(function() if UI.screen then UI.screen:Destroy() end end)
     pcall(function() if UI.notifyGui then UI.notifyGui:Destroy() end end)
-    if getgenv then pcall(function() getgenv().NexusHub = nil end) end
+    pcall(function() getGlobalEnv().NexusHub = nil end)
 end
 
 -- --- Status line -------------------------------------------------------
@@ -4111,7 +4125,7 @@ task.spawn(followLoop)
 task.spawn(tickLoop)
 
 -- --- Public API --------------------------------------------------------
-getgenv().NexusHub = {
+getGlobalEnv().NexusHub = {
     Version = VERSION,
     State = State,
     Controls = Controls,
@@ -4179,7 +4193,13 @@ getgenv().NexusHub = {
     end,
 }
 
-print("[NEXUS HUB] loaded v" .. VERSION .. " | executor: " .. (identifyexecutor and identifyexecutor() or "unknown"))
+do
+    local execName = "unknown"
+    pcall(function()
+        if type(identifyexecutor) == "function" then execName = tostring(identifyexecutor()) end
+    end)
+    print("[NEXUS HUB] loaded v" .. VERSION .. " | executor: " .. execName)
+end
 
 task.delay(0.6, function()
     if Running then
