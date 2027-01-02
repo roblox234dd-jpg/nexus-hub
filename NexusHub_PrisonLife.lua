@@ -85,6 +85,7 @@ local Locales = {
         tog_auto_pistol = "Auto pickup pistol (M9)",
         tog_auto_taser = "Auto pickup Taser & Handcuffs",
         tog_auto_melee = "Auto pickup melee",
+        tog_auto_keycard = "Auto pickup key card",
         tog_auto_shield = "Auto pickup Riot Shield",
         tog_auto_c4 = "Auto pickup C4",
         tog_auto_food = "Auto pickup food",
@@ -164,6 +165,7 @@ local Locales = {
         tog_auto_pistol = "Автоподбор пистолета (M9)",
         tog_auto_taser = "Автоподбор тазера и наручников",
         tog_auto_melee = "Автоподбор ближнего боя",
+        tog_auto_keycard = "Автоподбор ключ-карты",
         tog_auto_shield = "Автоподбор щита",
         tog_auto_c4 = "Автоподбор C4",
         tog_auto_food = "Автоподбор еды",
@@ -243,6 +245,7 @@ local Locales = {
         tog_auto_pistol = "Auto recoger pistola (M9)",
         tog_auto_taser = "Auto recoger Taser y esposas",
         tog_auto_melee = "Auto recoger cuerpo a cuerpo",
+        tog_auto_keycard = "Auto recoger tarjeta",
         tog_auto_shield = "Auto recoger escudo antidisturbios",
         tog_auto_c4 = "Auto recoger C4",
         tog_auto_food = "Recoger comida automáticamente",
@@ -322,6 +325,7 @@ local Locales = {
         tog_auto_pistol = "Auto pegar pistola (M9)",
         tog_auto_taser = "Auto pegar Taser e algemas",
         tog_auto_melee = "Auto pegar corpo a corpo",
+        tog_auto_keycard = "Auto pegar cartão",
         tog_auto_shield = "Auto pegar escudo",
         tog_auto_c4 = "Auto pegar C4",
         tog_auto_food = "Coletar comida automaticamente",
@@ -401,6 +405,7 @@ local Locales = {
         tog_auto_pistol = "Auto ramasser le pistolet (M9)",
         tog_auto_taser = "Auto ramasser Taser et menottes",
         tog_auto_melee = "Auto ramasser le corps à corps",
+        tog_auto_keycard = "Récupération auto de la carte",
         tog_auto_shield = "Auto ramasser le bouclier",
         tog_auto_c4 = "Auto ramasser le C4",
         tog_auto_food = "Ramasser la nourriture automatiquement",
@@ -480,6 +485,7 @@ local Locales = {
         tog_auto_pistol = "Pistole (M9) automatisch nehmen",
         tog_auto_taser = "Taser & Handschellen automatisch nehmen",
         tog_auto_melee = "Nahkampf automatisch nehmen",
+        tog_auto_keycard = "Schlüsselkarte automatisch aufheben",
         tog_auto_shield = "Schild automatisch nehmen",
         tog_auto_c4 = "C4 automatisch nehmen",
         tog_auto_food = "Essen automatisch aufheben",
@@ -559,6 +565,7 @@ local Locales = {
         tog_auto_pistol = "Auto prendi pistola (M9)",
         tog_auto_taser = "Auto prendi Taser e manette",
         tog_auto_melee = "Auto prendi corpo a corpo",
+        tog_auto_keycard = "Raccogli automaticamente la tessera",
         tog_auto_shield = "Auto prendi scudo",
         tog_auto_c4 = "Auto prendi C4",
         tog_auto_food = "Raccolta automatica cibo",
@@ -638,6 +645,7 @@ local Locales = {
         tog_auto_pistol = "Tabancayı (M9) otomatik al",
         tog_auto_taser = "Taser ve kelepçeyi otomatik al",
         tog_auto_melee = "Yakın dövüşü otomatik al",
+        tog_auto_keycard = "Otomatik kart toplama",
         tog_auto_shield = "Kalkanı otomatik al",
         tog_auto_c4 = "C4'ü otomatik al",
         tog_auto_food = "Yemekleri otomatik al",
@@ -717,6 +725,7 @@ local Locales = {
         tog_auto_pistol = "التقاط المسدس (M9) تلقائياً",
         tog_auto_taser = "التقاط الصاعق والأصفاد تلقائياً",
         tog_auto_melee = "التقاط القتال القريب تلقائياً",
+        tog_auto_keycard = "التقاط البطاقة تلقائياً",
         tog_auto_shield = "التقاط الدرع تلقائياً",
         tog_auto_c4 = "التقاط C4 تلقائياً",
         tog_auto_food = "التقاط الطعام تلقائياً",
@@ -796,6 +805,7 @@ local Locales = {
         tog_auto_pistol = "पिस्तौल (M9) ऑटो लें",
         tog_auto_taser = "टेसर और हथकड़ी ऑटो लें",
         tog_auto_melee = "मेली हथियार ऑटो लें",
+        tog_auto_keycard = "की कार्ड ऑटो उठाएं",
         tog_auto_shield = "रायट शील्ड ऑटो लें",
         tog_auto_c4 = "C4 ऑटो लें",
         tog_auto_food = "भोजन ऑटो पिकअप",
@@ -875,6 +885,7 @@ local Locales = {
         tog_auto_pistol = "Ambil otomatis pistol (M9)",
         tog_auto_taser = "Ambil otomatis Taser & borgol",
         tog_auto_melee = "Ambil otomatis senjata jarak dekat",
+        tog_auto_keycard = "Ambil kartu otomatis",
         tog_auto_shield = "Ambil otomatis perisai",
         tog_auto_c4 = "Ambil otomatis C4",
         tog_auto_food = "Ambil makanan otomatis",
@@ -954,6 +965,7 @@ local Locales = {
         tog_auto_pistol = "Tự nhặt súng ngắn (M9)",
         tog_auto_taser = "Tự nhặt Taser & còng",
         tog_auto_melee = "Tự nhặt vũ khí cận chiến",
+        tog_auto_keycard = "Tự động nhặt thẻ từ",
         tog_auto_shield = "Tự nhặt khiên",
         tog_auto_c4 = "Tự nhặt C4",
         tog_auto_food = "Tự động nhặt đồ ăn",
@@ -1033,6 +1045,7 @@ local Locales = {
         tog_auto_pistol = "เก็บปืนพก (M9) อัตโนมัติ",
         tog_auto_taser = "เก็บ Taser และกุญแจมืออัตโนมัติ",
         tog_auto_melee = "เก็บอาวุธระยะประชิดอัตโนมัติ",
+        tog_auto_keycard = "เก็บการ์ดอัตโนมัติ",
         tog_auto_shield = "เก็บโล่อัตโนมัติ",
         tog_auto_c4 = "เก็บ C4 อัตโนมัติ",
         tog_auto_food = "หยิบอาหารอัตโนมัติ",
@@ -1112,6 +1125,7 @@ local Locales = {
         tog_auto_pistol = "ピストル (M9) を自動取得",
         tog_auto_taser = "テーザーと手錠を自動取得",
         tog_auto_melee = "近接武器を自動取得",
+        tog_auto_keycard = "キーカードを自動取得",
         tog_auto_shield = "盾を自動取得",
         tog_auto_c4 = "C4 を自動取得",
         tog_auto_food = "食料を自動取得",
@@ -1191,6 +1205,7 @@ local Locales = {
         tog_auto_pistol = "권총 (M9) 자동 줍기",
         tog_auto_taser = "테이저와 수갑 자동 줍기",
         tog_auto_melee = "근접 무기 자동 줍기",
+        tog_auto_keycard = "키카드 자동 획득",
         tog_auto_shield = "방패 자동 줍기",
         tog_auto_c4 = "C4 자동 줍기",
         tog_auto_food = "음식 자동 줍기",
@@ -1270,6 +1285,7 @@ local Locales = {
         tog_auto_pistol = "自动拾取手枪 (M9)",
         tog_auto_taser = "自动拾取电击枪和手铐",
         tog_auto_melee = "自动拾取近战武器",
+        tog_auto_keycard = "自动拾取门禁卡",
         tog_auto_shield = "自动拾取防暴盾",
         tog_auto_c4 = "自动拾取 C4",
         tog_auto_food = "自动拾取食物",
@@ -1349,6 +1365,7 @@ local Locales = {
         tog_auto_pistol = "自動拾取手槍 (M9)",
         tog_auto_taser = "自動拾取電擊槍和手銬",
         tog_auto_melee = "自動拾取近戰武器",
+        tog_auto_keycard = "自動拾取門禁卡",
         tog_auto_shield = "自動拾取防暴盾",
         tog_auto_c4 = "自動拾取 C4",
         tog_auto_food = "自動拾取食物",
@@ -1428,6 +1445,7 @@ local Locales = {
         tog_auto_pistol = "Auto bierz pistolet (M9)",
         tog_auto_taser = "Auto bierz Taser i kajdanki",
         tog_auto_melee = "Auto bierz broń białą",
+        tog_auto_keycard = "Automatyczne podnoszenie karty",
         tog_auto_shield = "Auto bierz tarczę",
         tog_auto_c4 = "Auto bierz C4",
         tog_auto_food = "Automatyczne zbieranie jedzenia",
@@ -1507,6 +1525,7 @@ local Locales = {
         tog_auto_pistol = "Автопідбір пістолета (M9)",
         tog_auto_taser = "Автопідбір тазера й наручників",
         tog_auto_melee = "Автопідбір ближнього бою",
+        tog_auto_keycard = "Автопідбір ключ-карти",
         tog_auto_shield = "Автопідбір щита",
         tog_auto_c4 = "Автопідбір C4",
         tog_auto_food = "Автопідбір їжі",
@@ -1586,6 +1605,7 @@ local Locales = {
         tog_auto_pistol = "Pistool (M9) automatisch pakken",
         tog_auto_taser = "Taser en handboeien automatisch pakken",
         tog_auto_melee = "Melee automatisch pakken",
+        tog_auto_keycard = "Keycard automatisch oppakken",
         tog_auto_shield = "Schild automatisch pakken",
         tog_auto_c4 = "C4 automatisch pakken",
         tog_auto_food = "Eten automatisch oppakken",
@@ -1734,6 +1754,7 @@ local State = {
     AutoSelected = false,
     AutoWeapons = false,
     AutoMelee = false,
+    AutoKeycard = true,
     AutoShield = false,
     AutoC4 = false,
     AutoFood = false,
@@ -2680,6 +2701,7 @@ local ITEM_DEFS = {
     { id = "Riot Shield", key = "it_shield", group = "shield" },
     { id = "Crude Knife", key = "it_knife", group = "melee" },
     { id = "Hammer", key = "it_hammer", group = "melee" },
+    { id = "Key card", key = "it_keycard", group = "keycard" },
     { id = "C4 Explosive", key = "it_c4", group = "c4" },
     { id = "Food", key = "it_food", group = "food" },
     { id = "Soda", key = "it_soda", group = "food" },
@@ -3055,7 +3077,7 @@ local function findMapItem(itemName, maxDistance)
         end
     end
 
-    if itemName == "Soda" then
+    if itemName == "Soda" and not best then
         local vm = Workspace:FindFirstChild("vending machine")
         local button = vm and vm:FindFirstChild("Soda")
         if button and button:IsA("BasePart") and CollectionService:HasTag(button, "VendingMachineButton") then
@@ -3142,6 +3164,10 @@ end
 
 local pickupBusy = false
 local PICKUP_RANGE = 11.5
+local PICKUP_TP_SETTLE = 0.13
+local PICKUP_FIRE_SETTLE = 0.18
+local currentPickupSession = nil
+local endSilentPickupSession
 
 local function createPickupVisualClone(char)
     local wasArchivable = char.Archivable
@@ -3180,9 +3206,14 @@ local function createPickupVisualClone(char)
 end
 
 local function beginSilentPickupSession(char, hrp)
+    if currentPickupSession then
+        pcall(endSilentPickupSession, currentPickupSession)
+    end
     local cam = Workspace.CurrentCamera
     local session = {
         char = char,
+        startedAt = os.clock(),
+        ended = false,
         savedPivot = char:GetPivot(),
         savedVel = hrp and hrp.AssemblyLinearVelocity or nil,
         savedAngVel = hrp and hrp.AssemblyAngularVelocity or nil,
@@ -3212,12 +3243,17 @@ local function beginSilentPickupSession(char, hrp)
             end)
         end
     end
+    currentPickupSession = session
     return session
 end
 
-local function endSilentPickupSession(session)
-    if not session then
+endSilentPickupSession = function(session)
+    if not session or session.ended then
         return
+    end
+    session.ended = true
+    if currentPickupSession == session then
+        currentPickupSession = nil
     end
     if session.clone then
         pcall(function()
@@ -3264,7 +3300,70 @@ local function endSilentPickupSession(session)
     end
 end
 
-local function pickupItemSilently(itemName, session)
+local function checkPickupWatchdog()
+    local session = currentPickupSession
+    if not session then
+        return
+    end
+    if session.ended then
+        currentPickupSession = nil
+        return
+    end
+    if LocalPlayer.Character ~= session.char
+        or not session.char
+        or not session.char.Parent
+        or (os.clock() - (session.startedAt or 0)) > 1.5 then
+        pcall(endSilentPickupSession, session)
+    end
+end
+
+local function isPlayerIdle(char, hrp, hum)
+    if not char or not hrp or not hum or hum.Health <= 0 then
+        return false
+    end
+    local md = hum.MoveDirection
+    if md.X * md.X + md.Y * md.Y + md.Z * md.Z > 0.0025 then
+        return false
+    end
+    local vel = hrp.AssemblyLinearVelocity
+    if vel.X * vel.X + vel.Z * vel.Z > 4 then
+        return false
+    end
+    local state = hum:GetState()
+    if state == Enum.HumanoidStateType.Freefall or state == Enum.HumanoidStateType.Jumping then
+        return false
+    end
+    return true
+end
+
+local function startPickupRemote(itemName, found)
+    if found.kind == "giver" then
+        if GiverPressed and GiverPressed:IsA("RemoteEvent") then
+            local ok, err = pcall(function()
+                GiverPressed:FireServer(found.object)
+            end)
+            return { done = true, event = true, ok = ok, res = ok and "sent" or tostring(err) }
+        end
+        return { done = true, ok = false, res = "no_giver_remote" }
+    end
+    if (found.kind == "item" or found.kind == "vending" or found.kind == "tool")
+        and InteractWithItem and InteractWithItem:IsA("RemoteFunction") then
+        local result = { done = false }
+        task.spawn(function()
+            local ok, res = pcall(function()
+                return InteractWithItem:InvokeServer(found.part)
+            end)
+            result.done = true
+            result.ok = ok
+            result.res = res
+        end)
+        return result
+    end
+    local ok, res = tryPickupItem(itemName, found)
+    return { done = true, ok = ok, res = res }
+end
+
+local function pickupItemSilently(itemName)
     if hasItem(itemName) then
         return true, "have"
     end
@@ -3278,47 +3377,44 @@ local function pickupItemSilently(itemName, session)
     if not char or not hrp then
         return false, "no_char"
     end
-    if char:FindFirstChildOfClass("ForceField") then
-        return false, "forcefield"
-    end
 
     local within = (found.part.Position - hrp.Position).Magnitude <= PICKUP_RANGE
-    local ownsSession = false
-    local activeSession = session
-    if not within and not activeSession then
-        activeSession = beginSilentPickupSession(char, hrp)
-        ownsSession = true
-    elseif activeSession and activeSession.char ~= char then
-        return false, "no_char"
+    if within then
+        local ok, res = tryPickupItem(itemName, found)
+        local deadline = os.clock() + 0.12
+        while os.clock() < deadline do
+            if hasItem(itemName) then
+                return true, "got"
+            end
+            task.wait()
+        end
+        if hasItem(itemName) then
+            return true, "got"
+        end
+        return ok, res
     end
 
-    local ok = false
-    local res = nil
+    local session = beginSilentPickupSession(char, hrp)
+    local remote = nil
     local got = false
     local okAll, errAll = pcall(function()
-        if not within then
-            char:PivotTo(CFrame.new(found.part.Position + Vector3.new(0, -9.5, 0)))
-            -- Let the server replicate the hidden position before the remote
-            -- arrives; 0.13s is the measured minimum for Prison Life.
-            task.wait(0.13)
-        end
-        ok, res = tryPickupItem(itemName, found)
-        got = hasItem(itemName)
-        if not got then
+        char:PivotTo(CFrame.new(found.part.Position + Vector3.new(0, -9.5, 0)))
+        task.wait(PICKUP_TP_SETTLE)
+        remote = startPickupRemote(itemName, found)
+        if found.kind == "giver" then
             local deadline = os.clock() + 0.12
             while os.clock() < deadline do
-                task.wait()
                 if hasItem(itemName) then
                     got = true
                     break
                 end
+                task.wait()
             end
+        else
+            task.wait(PICKUP_FIRE_SETTLE)
         end
     end)
-
-    if ownsSession then
-        endSilentPickupSession(activeSession)
-    end
+    endSilentPickupSession(session)
 
     if not okAll then
         return false, tostring(errAll)
@@ -3326,7 +3422,29 @@ local function pickupItemSilently(itemName, session)
     if got or hasItem(itemName) then
         return true, "got"
     end
-    return ok, res
+
+    if remote and not remote.done then
+        local deadline = os.clock() + 0.45
+        while os.clock() < deadline do
+            if hasItem(itemName) then
+                return true, "got"
+            end
+            if remote.done then
+                break
+            end
+            task.wait()
+        end
+    end
+    if hasItem(itemName) then
+        return true, "got"
+    end
+    if remote then
+        if remote.done then
+            return remote.ok == true, remote.res
+        end
+        return true, "pending"
+    end
+    return false, "no_remote"
 end
 
 local function takeSelectedItem(showNotify)
@@ -3386,6 +3504,7 @@ local function getAutoPickupNames()
     for _, def in ipairs(ITEM_DEFS) do
         local enabled = (def.group == "weapons" and State.AutoWeapons)
             or (def.group == "melee" and State.AutoMelee)
+            or (def.group == "keycard" and State.AutoKeycard)
             or (def.group == "shield" and State.AutoShield)
             or (def.group == "c4" and State.AutoC4)
             or (def.group == "food" and State.AutoFood)
@@ -3399,10 +3518,11 @@ end
 
 local autoPickupAccum = 0
 local autoPickupLast = {}
+local autoPickupFailCount = {}
 
 local function updateAutoPickup(dt)
     local anyEnabled = State.AutoSelected or State.AutoWeapons
-        or State.AutoMelee or State.AutoShield or State.AutoC4 or State.AutoFood
+        or State.AutoMelee or State.AutoKeycard or State.AutoShield or State.AutoC4 or State.AutoFood
     if not anyEnabled then
         autoPickupAccum = 0
         return
@@ -3418,17 +3538,24 @@ local function updateAutoPickup(dt)
     end
     autoPickupAccum = 0
 
-    local myChar = getMyCharacter()
-    if not myChar or myChar:FindFirstChildOfClass("ForceField") then
+    local myChar, myHum, myHRP = getMyCharacter()
+    if not myChar or not myHRP or not myHum then
         return
     end
 
+    local idle = isPlayerIdle(myChar, myHRP, myHum)
     local now = os.clock()
     local inv = getLocalInventory()
     local todo = {}
     for _, itemId in ipairs(getAutoPickupNames()) do
-        if not inv[itemId] and (autoPickupLast[itemId] or 0) + 1 <= now then
-            table.insert(todo, itemId)
+        if not inv[itemId] and (autoPickupLast[itemId] or 0) <= now then
+            local found = findMapItem(itemId)
+            if found then
+                local dist = (found.part.Position - myHRP.Position).Magnitude
+                if dist <= PICKUP_RANGE or idle then
+                    table.insert(todo, itemId)
+                end
+            end
         end
     end
     if #todo == 0 then
@@ -3437,7 +3564,6 @@ local function updateAutoPickup(dt)
 
     pickupBusy = true
     task.spawn(function()
-        local session = nil
         local okAll, errAll = pcall(function()
             for _, itemId in ipairs(todo) do
                 if not hasItem(itemId) then
@@ -3445,25 +3571,35 @@ local function updateAutoPickup(dt)
                     if passName and not ownsGamepass(passName) then
                         autoPickupLast[itemId] = math.huge
                     else
-                        autoPickupLast[itemId] = os.clock()
-                        local found = findMapItem(itemId)
-                        if found then
-                            local char, _, hrp = getMyCharacter()
-                            if char and hrp and not session and (found.part.Position - hrp.Position).Magnitude > PICKUP_RANGE then
-                                session = beginSilentPickupSession(char, hrp)
+                        autoPickupLast[itemId] = os.clock() + 0.35
+                        local c, h, root = getMyCharacter()
+                        local f = findMapItem(itemId)
+                        if c and h and root and f then
+                            local dist = (f.part.Position - root.Position).Magnitude
+                            if dist <= PICKUP_RANGE or isPlayerIdle(c, root, h) then
+                                local callOk, got, reason = pcall(pickupItemSilently, itemId)
+                                if not callOk then
+                                    G.__PLSafeLastError = "pickup: " .. tostring(got)
+                                end
+                                if hasItem(itemId) then
+                                    autoPickupFailCount[itemId] = 0
+                                    autoPickupLast[itemId] = 0
+                                else
+                                    local fails = (autoPickupFailCount[itemId] or 0) + 1
+                                    autoPickupFailCount[itemId] = fails
+                                    if fails >= 3 then
+                                        autoPickupLast[itemId] = math.huge
+                                    else
+                                        local base = (itemId == "Soda" and fails == 1) and 0.6 or 2.5
+                                        autoPickupLast[itemId] = os.clock() + base * fails
+                                    end
+                                end
                             end
-                        end
-                        local ok, res = pcall(pickupItemSilently, itemId, session)
-                        if not ok then
-                            G.__PLSafeLastError = "pickup: " .. tostring(res)
                         end
                     end
                 end
             end
         end)
-        if session then
-            endSilentPickupSession(session)
-        end
         pickupBusy = false
         if not okAll then
             G.__PLSafeLastError = "pickup: " .. tostring(errAll)
@@ -3474,6 +3610,10 @@ end
 LocalPlayer.CharacterAdded:Connect(function()
     autoPickupAccum = 0
     autoPickupLast = {}
+    autoPickupFailCount = {}
+    if currentPickupSession then
+        pcall(endSilentPickupSession, currentPickupSession)
+    end
 end)
 
 local Window = Rayfield:CreateWindow({
@@ -3947,6 +4087,15 @@ itemsTab:CreateToggle({
 })
 
 itemsTab:CreateToggle({
+    Name = L("tog_auto_keycard"),
+    CurrentValue = true,
+    Flag = "ItemAutoKeycard",
+    Callback = function(value)
+        State.AutoKeycard = value
+    end,
+})
+
+itemsTab:CreateToggle({
     Name = L("tog_auto_shield"),
     CurrentValue = false,
     Flag = "ItemAutoShield",
@@ -4113,6 +4262,7 @@ end
 
 espConn = RunService.Heartbeat:Connect(function(dt)
     local ok, err = pcall(function()
+        checkPickupWatchdog()
         refreshEquippedCache(State)
         updateTargetCache(dt)
         updateStatus(dt)
