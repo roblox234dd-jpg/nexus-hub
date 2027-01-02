@@ -2,15 +2,17 @@
     Nexus Hub — Prison Life (Rayfield)
     ----------------------------------
     Features:
-      • Silent Aim: bullets fly to the nearest killable enemy; camera/crosshair
-        stay still. Default range is 5000 studs (whole map), walls are ignored.
-        Targets only enemies without a ForceField. As a Guard, targets
-        Criminals and Inmates marked Hostile, Trespassing, EnteredArmory,
+      • Silent Aim: bullets fly to a killable enemy; camera/crosshair stay
+        still. Default range is 5000 studs (whole map), walls are ignored.
+        Targets only enemies without a ForceField. As a Guard or Criminal,
+        targets Inmates marked Hostile, Trespassing, EnteredArmory,
         EquippedHostileTool or PunchedSomeone; innocent inmates are skipped.
+      • Target modes: Nearest enemy (closest to you) or Closest to crosshair
+        (the enemy you are aiming at when you shoot).
       • Realism: miss chance 0–100% (0 = always hit, 100 = always miss; a
-        miss still flies toward the target and passes just beside/past him),
-        miss type, max distance, visibility check and hit part.
+        miss still flies toward the target and passes just beside/past him).
       • Player ESP: Highlight + name, team, distance and health.
+      • Settings are saved in the executor workspace and restored after restart.
       • Safety: the script does NOT call RequestTeamChange, ArrestPlayer,
         meleeEvent or other honeypot remotes. It only intercepts the normal
         ShootEvent that the game already fires on every shot.
@@ -24,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local CollectionService = game:GetService("CollectionService")
 
 local LocalPlayer = Players.LocalPlayer
 local IS_MOBILE = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -31,10 +34,1406 @@ local TARGET_INTERVAL = IS_MOBILE and 0.08 or 0.05
 local STATUS_INTERVAL = IS_MOBILE and 0.5 or 0.25
 local ESP_INTERVAL = IS_MOBILE and 0.25 or 0.12
 
-if game.PlaceId ~= 155615604 then
-    warn("[Nexus Hub] This script is only for Prison Life (PlaceId 155615604).")
-    return
+local Locales = {
+    en = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Items", tab_safety = "Safety",
+        sec_silent = "Silent Aim",
+        p_how_t = "How it works",
+        p_how_c = "Bullets fly to a killable enemy through the normal ShootEvent. Visual tracers follow the target. ForceField and innocent Inmates are skipped.",
+        tog_aim = "Enable aimbot",
+        sl_miss = "Miss chance",
+        p_miss_t = "Miss chance",
+        p_miss_c = "0% — always hit. 100% — always miss: the bullet still flies toward the enemy and passes beside/past him.",
+        sl_dist = "Max distance",
+        dd_target = "Target mode",
+        opt_nearest = "Nearest enemy",
+        opt_crosshair = "Closest to crosshair",
+        tog_visible = "Visible targets only",
+        dd_part = "Hit part",
+        opt_body = "Body", opt_head = "Head", opt_random = "Random",
+        lbl_target = "Target: —",
+        btn_check = "Check current target",
+        nf_t = "Target found", nf_c = "%s | %d studs | %s",
+        nn_t = "No target", nn_c = "No suitable enemy in range and line of sight.",
+        sec_esp = "Player ESP",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Client-side only: Highlight + name, team, distance and health. No remote events.",
+        tog_esp = "Player ESP", tog_names = "Names and distance", tog_health = "Health bar",
+        tog_walls = "Visible through walls", tog_allies = "Show allies", sl_espdist = "ESP distance",
+        sec_items = "Item pickup",
+        p_items_t = "Silent pickup",
+        p_items_c = "Takes items from the map without teleporting you. Works with map givers, dropped tools and weapons when the game allows it.",
+        dd_item = "Item to take", btn_take = "Take item",
+        sec_auto = "Auto pickup",
+        tog_auto_sel = "Auto pickup selected item",
+        tog_auto_weapons = "Auto pickup weapons",
+        tog_auto_key = "Auto pickup key card",
+        tog_auto_pistol = "Auto pickup pistol (M9)",
+        tog_auto_taser = "Auto pickup Taser & Handcuffs",
+        tog_auto_melee = "Auto pickup melee",
+        tog_auto_shield = "Auto pickup Riot Shield",
+        tog_auto_c4 = "Auto pickup C4",
+        ni_missing_t = "Item not found", ni_missing_c = "This item is not on the map right now.",
+        ni_requested_t = "Pickup sent", ni_requested_c = "Item found: %s. Pickup request sent.",
+        ni_got_t = "Item taken", ni_got_c = "Picked up: %s",
+        ni_failed_t = "Pickup failed", ni_failed_c = "Server did not give the item (too far or not allowed).",
+        ni_have_t = "Already have item", ni_have_c = "You already have: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistol)",
+        it_shield = "Riot Shield", it_keycard = "Key card", it_taser = "Taser",
+        it_handcuffs = "Handcuffs", it_knife = "Crude Knife", it_hammer = "Hammer", it_c4 = "C4 Explosive",
+        p_save_t = "Settings saving",
+        p_save_c = "Settings are saved to NexusHub/PrisonLife.rfld and restored after restart.",
+        p_lang_t = "Language", p_lang_c = "Account language: %s (%s).",
+        sec_safety = "Safety rules",
+        p_safe_t = "What the script does NOT do",
+        p_safe_c = "No RequestTeamChange, ArrestPlayer, meleeEvent or other honeypot remotes. Only normal ShootEvent and item pickup remotes.",
+        p_ban_t = "How to reduce ban risk",
+        p_ban_c = "Keep miss chance at 20–40% and don't leave aimbot on all the time.",
+        btn_panic = "Panic: disable aimbot", np_t = "Aimbot disabled", np_c = "ESP remains enabled.",
+        btn_reset = "Reset stuck gun", nr_t = "Gun state reset", nr_c = "Shooting flag cleared. Re-equip your weapon.",
+        btn_close = "Disable everything and close menu",
+        st_off = "Target: — (aimbot disabled)", st_none = "Target: none in range/line of sight",
+        st_fmt = "Target: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menu loaded. RightShift hides/shows it. Aimbot enabled, 0% miss chance.",
+        n_loaded_c2 = "Menu loaded. RightShift hides/shows it. Aimbot enabled, 0% miss chance (tracers not intercepted).",
+        n_unavail_t = "Aimbot unavailable",
+        n_unavail_c1 = "ShootEvent not found in this game. ESP and menu still work.",
+        n_unavail_c2 = "Executor does not support hookmetamethod/newcclosure. ESP still works.",
+    },
+    ru = {
+        tab_aim = "Аимбот", tab_esp = "Подсветка", tab_items = "Предметы", tab_safety = "Безопасность",
+        sec_silent = "Silent Aim",
+        p_how_t = "Как это работает",
+        p_how_c = "Пули летят в убиваемого врага через штатный ShootEvent. Визуальные трассеры тоже идут в цель. ForceField и невиновные заключённые пропускаются.",
+        tog_aim = "Включить аимбот",
+        sl_miss = "Шанс промаха",
+        p_miss_t = "Шанс промаха",
+        p_miss_c = "0% — всегда в цель. 100% — всегда мимо: пуля всё равно летит в сторону врага и проходит рядом/мимо него.",
+        sl_dist = "Макс. дистанция",
+        dd_target = "Режим цели",
+        opt_nearest = "Ближайший враг",
+        opt_crosshair = "Ближайший к прицелу",
+        tog_visible = "Только видимые цели",
+        dd_part = "Часть тела",
+        opt_body = "Корпус", opt_head = "Голова", opt_random = "Случайно",
+        lbl_target = "Цель: —",
+        btn_check = "Проверить текущую цель",
+        nf_t = "Цель найдена", nf_c = "%s | %d studs | %s",
+        nn_t = "Цели нет", nn_c = "Нет подходящего врага в радиусе и зоне видимости.",
+        sec_esp = "Подсветка игроков",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Только клиент: Highlight + имя, команда, дистанция и здоровье. Без remote-событий.",
+        tog_esp = "Подсветка игроков", tog_names = "Имена и дистанция", tog_health = "Полоска здоровья",
+        tog_walls = "Видно через стены", tog_allies = "Показывать союзников", sl_espdist = "Дистанция подсветки",
+        sec_items = "Подбор предметов",
+        p_items_t = "Тихий подбор",
+        p_items_c = "Подбирает предметы с карты без телепорта. Работает с гейверами, выпавшими инструментами и оружием, если игра разрешает.",
+        dd_item = "Предмет для подбора", btn_take = "Взять предмет",
+        sec_auto = "Автоподбор",
+        tog_auto_sel = "Автоподбор выбранного предмета",
+        tog_auto_weapons = "Автоподбор оружия",
+        tog_auto_key = "Автоподбор ключ-карты",
+        tog_auto_pistol = "Автоподбор пистолета (M9)",
+        tog_auto_taser = "Автоподбор тазера и наручников",
+        tog_auto_melee = "Автоподбор ближнего боя",
+        tog_auto_shield = "Автоподбор щита",
+        tog_auto_c4 = "Автоподбор C4",
+        ni_missing_t = "Предмет не найден", ni_missing_c = "Этого предмета сейчас нет на карте.",
+        ni_requested_t = "Запрос отправлен", ni_requested_c = "Предмет найден: %s. Запрос на подбор отправлен.",
+        ni_got_t = "Предмет взят", ni_got_c = "Подобран: %s",
+        ni_failed_t = "Не удалось подобрать", ni_failed_c = "Сервер не выдал предмет (далеко или нельзя).",
+        ni_have_t = "Предмет уже есть", ni_have_c = "У тебя уже есть: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Револьвер", it_m9 = "M9 (пистолет)",
+        it_shield = "Щит", it_keycard = "Ключ-карта", it_taser = "Тазер",
+        it_handcuffs = "Наручники", it_knife = "Нож", it_hammer = "Молоток", it_c4 = "C4",
+        p_save_t = "Сохранение настроек",
+        p_save_c = "Настройки сохраняются в NexusHub/PrisonLife.rfld и восстанавливаются после перезапуска.",
+        p_lang_t = "Язык", p_lang_c = "Язык аккаунта: %s (%s).",
+        sec_safety = "Правила безопасности",
+        p_safe_t = "Что скрипт НЕ делает",
+        p_safe_c = "Никаких RequestTeamChange, ArrestPlayer, meleeEvent и других honeypot-remote. Только штатный ShootEvent и remote подбора предметов.",
+        p_ban_t = "Как снизить риск бана",
+        p_ban_c = "Держи шанс промаха 20–40% и не оставляй аимбот включённым постоянно.",
+        btn_panic = "Паника: выключить аимбот", np_t = "Аимбот выключен", np_c = "Подсветка осталась включённой.",
+        btn_reset = "Сбросить зависание оружия", nr_t = "Оружие сброшено", nr_c = "Флаг стрельбы сброшен. Переэкипируй оружие.",
+        btn_close = "Выключить всё и закрыть меню",
+        st_off = "Цель: — (аимбот выключен)", st_none = "Цель: нет в радиусе/видимости",
+        st_fmt = "Цель: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Меню загружено. RightShift — скрыть/показать. Аимбот включён, шанс промаха 0%.",
+        n_loaded_c2 = "Меню загружено. RightShift — скрыть/показать. Аимбот включён, шанс промаха 0% (трассеры не перехвачены).",
+        n_unavail_t = "Аимбот недоступен",
+        n_unavail_c1 = "ShootEvent не найден в этой игре. ESP и меню работают.",
+        n_unavail_c2 = "Executor не поддерживает hookmetamethod/newcclosure. ESP работает.",
+    },
+    es = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Objetos", tab_safety = "Seguridad",
+        sec_silent = "Silent Aim",
+        p_how_t = "Cómo funciona",
+        p_how_c = "Las balas van al enemigo eliminable mediante ShootEvent. Los trazadores visuales siguen el objetivo. Se omiten ForceField y presos inocentes.",
+        tog_aim = "Activar aimbot",
+        sl_miss = "Probabilidad de fallo",
+        p_miss_t = "Probabilidad de fallo",
+        p_miss_c = "0% — siempre acierta. 100% — siempre falla: la bala sigue yendo hacia el enemigo y pasa a su lado.",
+        sl_dist = "Distancia máx.",
+        dd_target = "Modo de objetivo",
+        opt_nearest = "Enemigo más cercano",
+        opt_crosshair = "Más cercano a la mira",
+        tog_visible = "Solo objetivos visibles",
+        dd_part = "Parte del cuerpo",
+        opt_body = "Cuerpo", opt_head = "Cabeza", opt_random = "Aleatorio",
+        lbl_target = "Objetivo: —",
+        btn_check = "Comprobar objetivo actual",
+        nf_t = "Objetivo encontrado", nf_c = "%s | %d studs | %s",
+        nn_t = "Sin objetivo", nn_c = "No hay enemigo adecuado en alcance y línea de visión.",
+        sec_esp = "ESP de jugadores",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Solo cliente: Highlight + nombre, equipo, distancia y salud. Sin eventos remotos.",
+        tog_esp = "ESP de jugadores", tog_names = "Nombres y distancia", tog_health = "Barra de salud",
+        tog_walls = "Visible a través de paredes", tog_allies = "Mostrar aliados", sl_espdist = "Distancia ESP",
+        sec_items = "Recoger objetos",
+        p_items_t = "Recogida silenciosa",
+        p_items_c = "Toma objetos del mapa sin teletransportarte. Funciona con givers, herramientas y armas si el juego lo permite.",
+        dd_item = "Objeto a tomar", btn_take = "Tomar objeto",
+        sec_auto = "Recogida automática",
+        tog_auto_sel = "Auto recoger objeto seleccionado",
+        tog_auto_weapons = "Auto recoger armas",
+        tog_auto_key = "Auto recoger tarjeta",
+        tog_auto_pistol = "Auto recoger pistola (M9)",
+        tog_auto_taser = "Auto recoger Taser y esposas",
+        tog_auto_melee = "Auto recoger cuerpo a cuerpo",
+        tog_auto_shield = "Auto recoger escudo antidisturbios",
+        tog_auto_c4 = "Auto recoger C4",
+        ni_missing_t = "Objeto no encontrado", ni_missing_c = "Este objeto no está en el mapa ahora.",
+        ni_requested_t = "Recogida enviada", ni_requested_c = "Objeto encontrado: %s. Solicitud enviada.",
+        ni_got_t = "Objeto tomado", ni_got_c = "Recogido: %s",
+        ni_failed_t = "Recogida fallida", ni_failed_c = "El servidor no dio el objeto (muy lejos o no permitido).",
+        ni_have_t = "Ya tienes el objeto", ni_have_c = "Ya tienes: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Revólver", it_m9 = "M9 (pistola)",
+        it_shield = "Escudo", it_keycard = "Tarjeta", it_taser = "Taser",
+        it_handcuffs = "Esposas", it_knife = "Cuchillo", it_hammer = "Martillo", it_c4 = "C4",
+        p_save_t = "Guardar ajustes",
+        p_save_c = "Los ajustes se guardan en NexusHub/PrisonLife.rfld y se restauran al reiniciar.",
+        p_lang_t = "Idioma", p_lang_c = "Idioma de la cuenta: %s (%s).",
+        sec_safety = "Reglas de seguridad",
+        p_safe_t = "Lo que el script NO hace",
+        p_safe_c = "No usa RequestTeamChange, ArrestPlayer, meleeEvent ni otros remotos honeypot. Solo ShootEvent y remotos de recogida.",
+        p_ban_t = "Cómo reducir el riesgo de ban",
+        p_ban_c = "Mantén el fallo en 20–40% y no dejes el aimbot siempre activo.",
+        btn_panic = "Pánico: desactivar aimbot", np_t = "Aimbot desactivado", np_c = "El ESP sigue activo.",
+        btn_reset = "Reiniciar arma bloqueada", nr_t = "Arma reiniciada", nr_c = "Disparo reiniciado. Vuelve a equipar el arma.",
+        btn_close = "Desactivar todo y cerrar menú",
+        st_off = "Objetivo: — (aimbot desactivado)", st_none = "Objetivo: ninguno en alcance/visión",
+        st_fmt = "Objetivo: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menú cargado. RightShift lo oculta/muestra. Aimbot activo, 0% de fallo.",
+        n_loaded_c2 = "Menú cargado. RightShift lo oculta/muestra. Aimbot activo, 0% de fallo (trazadores no interceptados).",
+        n_unavail_t = "Aimbot no disponible",
+        n_unavail_c1 = "ShootEvent no encontrado en este juego. ESP y menú siguen funcionando.",
+        n_unavail_c2 = "El executor no soporta hookmetamethod/newcclosure. El ESP sigue funcionando.",
+    },
+    pt = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Itens", tab_safety = "Segurança",
+        sec_silent = "Silent Aim",
+        p_how_t = "Como funciona",
+        p_how_c = "As balas vão ao inimigo eliminável pelo ShootEvent. Os traçadores visuais seguem o alvo. ForceField e presos inocentes são ignorados.",
+        tog_aim = "Ativar aimbot",
+        sl_miss = "Chance de erro",
+        p_miss_t = "Chance de erro",
+        p_miss_c = "0% — sempre acerta. 100% — sempre erra: a bala ainda vai em direção ao inimigo e passa ao lado dele.",
+        sl_dist = "Distância máx.",
+        dd_target = "Modo de alvo",
+        opt_nearest = "Inimigo mais próximo",
+        opt_crosshair = "Mais próximo da mira",
+        tog_visible = "Apenas alvos visíveis",
+        dd_part = "Parte do corpo",
+        opt_body = "Corpo", opt_head = "Cabeça", opt_random = "Aleatório",
+        lbl_target = "Alvo: —",
+        btn_check = "Verificar alvo atual",
+        nf_t = "Alvo encontrado", nf_c = "%s | %d studs | %s",
+        nn_t = "Sem alvo", nn_c = "Nenhum inimigo adequado no alcance e linha de visão.",
+        sec_esp = "ESP de jogadores",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Somente cliente: Highlight + nome, equipe, distância e vida. Sem eventos remotos.",
+        tog_esp = "ESP de jogadores", tog_names = "Nomes e distância", tog_health = "Barra de vida",
+        tog_walls = "Visível através de paredes", tog_allies = "Mostrar aliados", sl_espdist = "Distância do ESP",
+        sec_items = "Pegar itens",
+        p_items_t = "Coleta silenciosa",
+        p_items_c = "Pega itens do mapa sem teletransportar você. Funciona com givers, ferramentas e armas quando o jogo permite.",
+        dd_item = "Item para pegar", btn_take = "Pegar item",
+        sec_auto = "Coleta automática",
+        tog_auto_sel = "Auto pegar item selecionado",
+        tog_auto_weapons = "Auto pegar armas",
+        tog_auto_key = "Auto pegar cartão",
+        tog_auto_pistol = "Auto pegar pistola (M9)",
+        tog_auto_taser = "Auto pegar Taser e algemas",
+        tog_auto_melee = "Auto pegar corpo a corpo",
+        tog_auto_shield = "Auto pegar escudo",
+        tog_auto_c4 = "Auto pegar C4",
+        ni_missing_t = "Item não encontrado", ni_missing_c = "Este item não está no mapa agora.",
+        ni_requested_t = "Coleta enviada", ni_requested_c = "Item encontrado: %s. Pedido de coleta enviado.",
+        ni_got_t = "Item pego", ni_got_c = "Pego: %s",
+        ni_failed_t = "Falha ao pegar", ni_failed_c = "O servidor não entregou o item (longe demais ou não permitido).",
+        ni_have_t = "Já tem o item", ni_have_c = "Você já tem: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Revólver", it_m9 = "M9 (pistola)",
+        it_shield = "Escudo", it_keycard = "Cartão", it_taser = "Taser",
+        it_handcuffs = "Algemas", it_knife = "Faca", it_hammer = "Martelo", it_c4 = "C4",
+        p_save_t = "Salvar ajustes",
+        p_save_c = "Os ajustes são salvos em NexusHub/PrisonLife.rfld e restaurados ao reiniciar.",
+        p_lang_t = "Idioma", p_lang_c = "Idioma da conta: %s (%s).",
+        sec_safety = "Regras de segurança",
+        p_safe_t = "O que o script NÃO faz",
+        p_safe_c = "Não usa RequestTeamChange, ArrestPlayer, meleeEvent nem outros remotos honeypot. Só ShootEvent e remotos de coleta.",
+        p_ban_t = "Como reduzir o risco de ban",
+        p_ban_c = "Mantenha a chance de erro em 20–40% e não deixe o aimbot ligado o tempo todo.",
+        btn_panic = "Pânico: desligar aimbot", np_t = "Aimbot desligado", np_c = "O ESP continua ativo.",
+        btn_reset = "Resetar arma travada", nr_t = "Arma resetada", nr_c = "Flag de disparo limpa. Equipe a arma novamente.",
+        btn_close = "Desligar tudo e fechar menu",
+        st_off = "Alvo: — (aimbot desligado)", st_none = "Alvo: nenhum no alcance/visão",
+        st_fmt = "Alvo: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menu carregado. RightShift oculta/mostra. Aimbot ativo, 0% de erro.",
+        n_loaded_c2 = "Menu carregado. RightShift oculta/mostra. Aimbot ativo, 0% de erro (traçadores não interceptados).",
+        n_unavail_t = "Aimbot indisponível",
+        n_unavail_c1 = "ShootEvent não encontrado neste jogo. ESP e menu continuam funcionando.",
+        n_unavail_c2 = "O executor não suporta hookmetamethod/newcclosure. O ESP continua funcionando.",
+    },
+    fr = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Objets", tab_safety = "Sécurité",
+        sec_silent = "Silent Aim",
+        p_how_t = "Comment ça marche",
+        p_how_c = "Les balles vont vers l'ennemi tuable via ShootEvent. Les traceurs visuels suivent la cible. ForceField et prisonniers innocents sont ignorés.",
+        tog_aim = "Activer l'aimbot",
+        sl_miss = "Chance de rater",
+        p_miss_t = "Chance de rater",
+        p_miss_c = "0% — touche toujours. 100% — rate toujours : la balle va quand même vers l'ennemi et passe à côté.",
+        sl_dist = "Distance max",
+        dd_target = "Mode de cible",
+        opt_nearest = "Ennemi le plus proche",
+        opt_crosshair = "Le plus proche du viseur",
+        tog_visible = "Cibles visibles uniquement",
+        dd_part = "Partie du corps",
+        opt_body = "Corps", opt_head = "Tête", opt_random = "Aléatoire",
+        lbl_target = "Cible : —",
+        btn_check = "Vérifier la cible actuelle",
+        nf_t = "Cible trouvée", nf_c = "%s | %d studs | %s",
+        nn_t = "Aucune cible", nn_c = "Aucun ennemi valable à portée et en ligne de vue.",
+        sec_esp = "ESP des joueurs",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Côté client uniquement : Highlight + nom, équipe, distance et vie. Aucun événement distant.",
+        tog_esp = "ESP des joueurs", tog_names = "Noms et distance", tog_health = "Barre de vie",
+        tog_walls = "Visible à travers les murs", tog_allies = "Afficher les alliés", sl_espdist = "Distance ESP",
+        sec_items = "Ramassage d'objets",
+        p_items_t = "Ramassage silencieux",
+        p_items_c = "Prend des objets sur la carte sans te téléporter. Fonctionne avec les givers, outils et armes si le jeu l'autorise.",
+        dd_item = "Objet à prendre", btn_take = "Prendre l'objet",
+        sec_auto = "Ramassage auto",
+        tog_auto_sel = "Auto ramasser l'objet sélectionné",
+        tog_auto_weapons = "Auto ramasser les armes",
+        tog_auto_key = "Auto ramasser la carte",
+        tog_auto_pistol = "Auto ramasser le pistolet (M9)",
+        tog_auto_taser = "Auto ramasser Taser et menottes",
+        tog_auto_melee = "Auto ramasser le corps à corps",
+        tog_auto_shield = "Auto ramasser le bouclier",
+        tog_auto_c4 = "Auto ramasser le C4",
+        ni_missing_t = "Objet introuvable", ni_missing_c = "Cet objet n'est pas sur la carte actuellement.",
+        ni_requested_t = "Ramassage envoyé", ni_requested_c = "Objet trouvé : %s. Demande envoyée.",
+        ni_got_t = "Objet pris", ni_got_c = "Ramassé : %s",
+        ni_failed_t = "Échec du ramassage", ni_failed_c = "Le serveur n'a pas donné l'objet (trop loin ou interdit).",
+        ni_have_t = "Objet déjà possédé", ni_have_c = "Tu as déjà : %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistolet)",
+        it_shield = "Bouclier", it_keycard = "Carte", it_taser = "Taser",
+        it_handcuffs = "Menottes", it_knife = "Couteau", it_hammer = "Marteau", it_c4 = "C4",
+        p_save_t = "Sauvegarde des réglages",
+        p_save_c = "Les réglages sont sauvegardés dans NexusHub/PrisonLife.rfld et restaurés au redémarrage.",
+        p_lang_t = "Langue", p_lang_c = "Langue du compte : %s (%s).",
+        sec_safety = "Règles de sécurité",
+        p_safe_t = "Ce que le script NE fait PAS",
+        p_safe_c = "Aucun RequestTeamChange, ArrestPlayer, meleeEvent ou autre remote honeypot. Seulement ShootEvent et les remotes de ramassage.",
+        p_ban_t = "Comment réduire le risque de ban",
+        p_ban_c = "Garde 20–40% de chance de rater et ne laisse pas l'aimbot allumé en permanence.",
+        btn_panic = "Panique : désactiver l'aimbot", np_t = "Aimbot désactivé", np_c = "L'ESP reste activé.",
+        btn_reset = "Réinitialiser l'arme bloquée", nr_t = "Arme réinitialisée", nr_c = "Tir réinitialisé. Rééquipe ton arme.",
+        btn_close = "Tout désactiver et fermer le menu",
+        st_off = "Cible : — (aimbot désactivé)", st_none = "Cible : aucune à portée/vue",
+        st_fmt = "Cible : %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menu chargé. RightShift pour afficher/masquer. Aimbot activé, 0% de raté.",
+        n_loaded_c2 = "Menu chargé. RightShift pour afficher/masquer. Aimbot activé, 0% de raté (traceurs non interceptés).",
+        n_unavail_t = "Aimbot indisponible",
+        n_unavail_c1 = "ShootEvent introuvable dans ce jeu. ESP et menu fonctionnent.",
+        n_unavail_c2 = "L'executor ne supporte pas hookmetamethod/newcclosure. L'ESP fonctionne.",
+    },
+    de = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Items", tab_safety = "Sicherheit",
+        sec_silent = "Silent Aim",
+        p_how_t = "So funktioniert es",
+        p_how_c = "Kugeln fliegen per ShootEvent zum tötbaren Gegner. Visuelle Leuchtspuren folgen dem Ziel. ForceField und unschuldige Häftlinge werden ignoriert.",
+        tog_aim = "Aimbot aktivieren",
+        sl_miss = "Fehlschusschance",
+        p_miss_t = "Fehlschusschance",
+        p_miss_c = "0% — trifft immer. 100% — verfehlt immer: die Kugel fliegt trotzdem zum Gegner und zieht knapp vorbei.",
+        sl_dist = "Max. Distanz",
+        dd_target = "Zielmodus",
+        opt_nearest = "Nächster Gegner",
+        opt_crosshair = "Nächster zum Fadenkreuz",
+        tog_visible = "Nur sichtbare Ziele",
+        dd_part = "Körperteil",
+        opt_body = "Körper", opt_head = "Kopf", opt_random = "Zufällig",
+        lbl_target = "Ziel: —",
+        btn_check = "Aktuelles Ziel prüfen",
+        nf_t = "Ziel gefunden", nf_c = "%s | %d studs | %s",
+        nn_t = "Kein Ziel", nn_c = "Kein passender Gegner in Reichweite und Sichtlinie.",
+        sec_esp = "Spieler-ESP",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Nur clientseitig: Highlight + Name, Team, Distanz und Leben. Keine Remote-Events.",
+        tog_esp = "Spieler-ESP", tog_names = "Namen und Distanz", tog_health = "Lebensbalken",
+        tog_walls = "Durch Wände sichtbar", tog_allies = "Verbündete anzeigen", sl_espdist = "ESP-Distanz",
+        sec_items = "Item-Aufnahme",
+        p_items_t = "Stille Aufnahme",
+        p_items_c = "Nimmt Items von der Karte ohne Teleport. Funktioniert mit Givern, Waffen und Tools, wenn das Spiel es erlaubt.",
+        dd_item = "Item zum Nehmen", btn_take = "Item nehmen",
+        sec_auto = "Auto-Aufnahme",
+        tog_auto_sel = "Ausgewähltes Item automatisch nehmen",
+        tog_auto_weapons = "Waffen automatisch nehmen",
+        tog_auto_key = "Schlüsselkarte automatisch nehmen",
+        tog_auto_pistol = "Pistole (M9) automatisch nehmen",
+        tog_auto_taser = "Taser & Handschellen automatisch nehmen",
+        tog_auto_melee = "Nahkampf automatisch nehmen",
+        tog_auto_shield = "Schild automatisch nehmen",
+        tog_auto_c4 = "C4 automatisch nehmen",
+        ni_missing_t = "Item nicht gefunden", ni_missing_c = "Dieses Item ist gerade nicht auf der Karte.",
+        ni_requested_t = "Aufnahme gesendet", ni_requested_c = "Item gefunden: %s. Anfrage gesendet.",
+        ni_got_t = "Item genommen", ni_got_c = "Aufgenommen: %s",
+        ni_failed_t = "Aufnahme fehlgeschlagen", ni_failed_c = "Server gab das Item nicht (zu weit weg oder nicht erlaubt).",
+        ni_have_t = "Item schon vorhanden", ni_have_c = "Du hast bereits: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (Pistole)",
+        it_shield = "Schild", it_keycard = "Schlüsselkarte", it_taser = "Taser",
+        it_handcuffs = "Handschellen", it_knife = "Messer", it_hammer = "Hammer", it_c4 = "C4",
+        p_save_t = "Einstellungen speichern",
+        p_save_c = "Einstellungen werden in NexusHub/PrisonLife.rfld gespeichert und beim Neustart geladen.",
+        p_lang_t = "Sprache", p_lang_c = "Kontosprache: %s (%s).",
+        sec_safety = "Sicherheitsregeln",
+        p_safe_t = "Was das Skript NICHT tut",
+        p_safe_c = "Kein RequestTeamChange, ArrestPlayer, meleeEvent oder andere Honeypot-Remotes. Nur ShootEvent und Item-Remotes.",
+        p_ban_t = "Ban-Risiko verringern",
+        p_ban_c = "Halte die Fehlschusschance bei 20–40% und lass den Aimbot nicht dauerhaft an.",
+        btn_panic = "Panik: Aimbot aus", np_t = "Aimbot aus", np_c = "ESP bleibt aktiv.",
+        btn_reset = "Waffe zurücksetzen", nr_t = "Waffe zurückgesetzt", nr_c = "Schuss-Flag gelöscht. Waffe neu ausrüsten.",
+        btn_close = "Alles aus und Menü schließen",
+        st_off = "Ziel: — (Aimbot aus)", st_none = "Ziel: keins in Reichweite/Sicht",
+        st_fmt = "Ziel: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menü geladen. RightShift blendet es ein/aus. Aimbot an, 0% Fehlschuss.",
+        n_loaded_c2 = "Menü geladen. RightShift blendet es ein/aus. Aimbot an, 0% Fehlschuss (Leuchtspuren nicht abgefangen).",
+        n_unavail_t = "Aimbot nicht verfügbar",
+        n_unavail_c1 = "ShootEvent in diesem Spiel nicht gefunden. ESP und Menü funktionieren.",
+        n_unavail_c2 = "Executor unterstützt hookmetamethod/newcclosure nicht. ESP funktioniert.",
+    },
+    it = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Oggetti", tab_safety = "Sicurezza",
+        sec_silent = "Silent Aim",
+        p_how_t = "Come funziona",
+        p_how_c = "I proiettili vanno al nemico eliminabile tramite ShootEvent. I traccianti visivi seguono il bersaglio. ForceField e detenuti innocenti vengono ignorati.",
+        tog_aim = "Attiva aimbot",
+        sl_miss = "Probabilità di mancare",
+        p_miss_t = "Probabilità di mancare",
+        p_miss_c = "0% — colpisce sempre. 100% — manca sempre: il proiettile va comunque verso il nemico e gli passa accanto.",
+        sl_dist = "Distanza max",
+        dd_target = "Modalità bersaglio",
+        opt_nearest = "Nemico più vicino",
+        opt_crosshair = "Più vicino al mirino",
+        tog_visible = "Solo bersagli visibili",
+        dd_part = "Parte del corpo",
+        opt_body = "Corpo", opt_head = "Testa", opt_random = "Casuale",
+        lbl_target = "Bersaglio: —",
+        btn_check = "Controlla bersaglio attuale",
+        nf_t = "Bersaglio trovato", nf_c = "%s | %d studs | %s",
+        nn_t = "Nessun bersaglio", nn_c = "Nessun nemico adatto a portata e in linea di vista.",
+        sec_esp = "ESP giocatori",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Solo client: Highlight + nome, squadra, distanza e salute. Nessun evento remoto.",
+        tog_esp = "ESP giocatori", tog_names = "Nomi e distanza", tog_health = "Barra salute",
+        tog_walls = "Visibile attraverso i muri", tog_allies = "Mostra alleati", sl_espdist = "Distanza ESP",
+        sec_items = "Raccolta oggetti",
+        p_items_t = "Raccolta silenziosa",
+        p_items_c = "Prende oggetti dalla mappa senza teletrasportarti. Funziona con giver, strumenti e armi se il gioco lo permette.",
+        dd_item = "Oggetto da prendere", btn_take = "Prendi oggetto",
+        sec_auto = "Raccolta automatica",
+        tog_auto_sel = "Auto prendi oggetto selezionato",
+        tog_auto_weapons = "Auto prendi armi",
+        tog_auto_key = "Auto prendi key card",
+        tog_auto_pistol = "Auto prendi pistola (M9)",
+        tog_auto_taser = "Auto prendi Taser e manette",
+        tog_auto_melee = "Auto prendi corpo a corpo",
+        tog_auto_shield = "Auto prendi scudo",
+        tog_auto_c4 = "Auto prendi C4",
+        ni_missing_t = "Oggetto non trovato", ni_missing_c = "Questo oggetto non è sulla mappa ora.",
+        ni_requested_t = "Raccolta inviata", ni_requested_c = "Oggetto trovato: %s. Richiesta inviata.",
+        ni_got_t = "Oggetto preso", ni_got_c = "Raccolto: %s",
+        ni_failed_t = "Raccolta fallita", ni_failed_c = "Il server non ha dato l'oggetto (troppo lontano o non consentito).",
+        ni_have_t = "Oggetto già posseduto", ni_have_c = "Hai già: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistola)",
+        it_shield = "Scudo", it_keycard = "Key card", it_taser = "Taser",
+        it_handcuffs = "Manette", it_knife = "Coltello", it_hammer = "Martello", it_c4 = "C4",
+        p_save_t = "Salvataggio impostazioni",
+        p_save_c = "Le impostazioni sono salvate in NexusHub/PrisonLife.rfld e ripristinate al riavvio.",
+        p_lang_t = "Lingua", p_lang_c = "Lingua account: %s (%s).",
+        sec_safety = "Regole di sicurezza",
+        p_safe_t = "Cosa NON fa lo script",
+        p_safe_c = "Nessun RequestTeamChange, ArrestPlayer, meleeEvent o altri remote honeypot. Solo ShootEvent e remote di raccolta.",
+        p_ban_t = "Come ridurre il rischio ban",
+        p_ban_c = "Tieni la probabilità di mancare al 20–40% e non lasciare l'aimbot sempre attivo.",
+        btn_panic = "Panico: disattiva aimbot", np_t = "Aimbot disattivato", np_c = "L'ESP resta attivo.",
+        btn_reset = "Resetta arma bloccata", nr_t = "Arma resettata", nr_c = "Flag di sparo pulito. Riesequipa l'arma.",
+        btn_close = "Disattiva tutto e chiudi menu",
+        st_off = "Bersaglio: — (aimbot disattivato)", st_none = "Bersaglio: nessuno a portata/vista",
+        st_fmt = "Bersaglio: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menu caricato. RightShift lo mostra/nasconde. Aimbot attivo, 0% di errore.",
+        n_loaded_c2 = "Menu caricato. RightShift lo mostra/nasconde. Aimbot attivo, 0% di errore (traccianti non intercettati).",
+        n_unavail_t = "Aimbot non disponibile",
+        n_unavail_c1 = "ShootEvent non trovato in questo gioco. ESP e menu funzionano.",
+        n_unavail_c2 = "L'executor non supporta hookmetamethod/newcclosure. L'ESP funziona.",
+    },
+    tr = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Eşyalar", tab_safety = "Güvenlik",
+        sec_silent = "Silent Aim",
+        p_how_t = "Nasıl çalışır",
+        p_how_c = "Mermiler ShootEvent ile öldürülebilir düşmana gider. Görsel izler hedefi takip eder. ForceField ve masum mahkûmlar atlanır.",
+        tog_aim = "Aimbot'u aç",
+        sl_miss = "Kaçırma şansı",
+        p_miss_t = "Kaçırma şansı",
+        p_miss_c = "0% — her zaman isabet. 100% — her zaman ıskalar: mermi yine düşmana doğru gider ve yanından geçer.",
+        sl_dist = "Maks. mesafe",
+        dd_target = "Hedef modu",
+        opt_nearest = "En yakın düşman",
+        opt_crosshair = "Nişangaha en yakın",
+        tog_visible = "Sadece görünen hedefler",
+        dd_part = "Vücut bölgesi",
+        opt_body = "Gövde", opt_head = "Kafa", opt_random = "Rastgele",
+        lbl_target = "Hedef: —",
+        btn_check = "Mevcut hedefi kontrol et",
+        nf_t = "Hedef bulundu", nf_c = "%s | %d studs | %s",
+        nn_t = "Hedef yok", nn_c = "Menzilde ve görüş hattında uygun düşman yok.",
+        sec_esp = "Oyuncu ESP",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Sadece istemci: Highlight + isim, takım, mesafe ve can. Remote olay yok.",
+        tog_esp = "Oyuncu ESP", tog_names = "İsim ve mesafe", tog_health = "Can çubuğu",
+        tog_walls = "Duvarlardan görünür", tog_allies = "Dostları göster", sl_espdist = "ESP mesafesi",
+        sec_items = "Eşya toplama",
+        p_items_t = "Sessiz toplama",
+        p_items_c = "Seni ışınlamadan haritadaki eşyaları alır. Oyun izin verirse giver, alet ve silahlarla çalışır.",
+        dd_item = "Alınacak eşya", btn_take = "Eşyayı al",
+        sec_auto = "Otomatik toplama",
+        tog_auto_sel = "Seçili eşyayı otomatik al",
+        tog_auto_weapons = "Silahları otomatik al",
+        tog_auto_key = "Kartı otomatik al",
+        tog_auto_pistol = "Tabancayı (M9) otomatik al",
+        tog_auto_taser = "Taser ve kelepçeyi otomatik al",
+        tog_auto_melee = "Yakın dövüşü otomatik al",
+        tog_auto_shield = "Kalkanı otomatik al",
+        tog_auto_c4 = "C4'ü otomatik al",
+        ni_missing_t = "Eşya bulunamadı", ni_missing_c = "Bu eşya şu anda haritada yok.",
+        ni_requested_t = "Toplama gönderildi", ni_requested_c = "Eşya bulundu: %s. Toplama isteği gönderildi.",
+        ni_got_t = "Eşya alındı", ni_got_c = "Alındı: %s",
+        ni_failed_t = "Toplama başarısız", ni_failed_c = "Sunucu eşyayı vermedi (çok uzak veya izin yok).",
+        ni_have_t = "Eşya zaten var", ni_have_c = "Zaten sende: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (tabanca)",
+        it_shield = "Kalkan", it_keycard = "Kart", it_taser = "Taser",
+        it_handcuffs = "Kelepçe", it_knife = "Bıçak", it_hammer = "Çekiç", it_c4 = "C4",
+        p_save_t = "Ayarları kaydetme",
+        p_save_c = "Ayarlar NexusHub/PrisonLife.rfld dosyasına kaydedilir ve yeniden başlatınca yüklenir.",
+        p_lang_t = "Dil", p_lang_c = "Hesap dili: %s (%s).",
+        sec_safety = "Güvenlik kuralları",
+        p_safe_t = "Script NELER yapmaz",
+        p_safe_c = "RequestTeamChange, ArrestPlayer, meleeEvent veya honeypot remote yok. Sadece ShootEvent ve eşya toplama remote'ları.",
+        p_ban_t = "Ban riskini azaltma",
+        p_ban_c = "Kaçırma şansını 20–40% yap ve aimbot'u sürekli açık bırakma.",
+        btn_panic = "Panik: aimbot'u kapat", np_t = "Aimbot kapatıldı", np_c = "ESP açık kalır.",
+        btn_reset = "Takılan silahı sıfırla", nr_t = "Silah sıfırlandı", nr_c = "Ateş bayrağı temizlendi. Silahı yeniden kuşan.",
+        btn_close = "Her şeyi kapat ve menüyü kapat",
+        st_off = "Hedef: — (aimbot kapalı)", st_none = "Hedef: menzil/görüşte yok",
+        st_fmt = "Hedef: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menü yüklendi. RightShift gizler/gösterir. Aimbot açık, 0% ıska.",
+        n_loaded_c2 = "Menü yüklendi. RightShift gizler/gösterir. Aimbot açık, 0% ıska (izler yakalanmadı).",
+        n_unavail_t = "Aimbot kullanılamıyor",
+        n_unavail_c1 = "ShootEvent bu oyunda bulunamadı. ESP ve menü çalışıyor.",
+        n_unavail_c2 = "Executor hookmetamethod/newcclosure desteklemiyor. ESP çalışıyor.",
+    },
+    ar = {
+        tab_aim = "الأيم بوت", tab_esp = "ESP", tab_items = "العناصر", tab_safety = "الأمان",
+        sec_silent = "Silent Aim",
+        p_how_t = "كيف يعمل",
+        p_how_c = "الرصاص يتجه إلى العدو القابل للقتل عبر ShootEvent. الخطوط المرئية تتبع الهدف. يتم تجاهل ForceField والسجناء الأبرياء.",
+        tog_aim = "تفعيل الأيم بوت",
+        sl_miss = "نسبة الخطأ",
+        p_miss_t = "نسبة الخطأ",
+        p_miss_c = "0% — إصابة دائمة. 100% — خطأ دائم: الرصاصة تتجه نحو العدو وتمر بجانبه.",
+        sl_dist = "أقصى مسافة",
+        dd_target = "وضع الهدف",
+        opt_nearest = "أقرب عدو",
+        opt_crosshair = "الأقرب للتصويب",
+        tog_visible = "الأهداف المرئية فقط",
+        dd_part = "جزء الجسم",
+        opt_body = "الجسم", opt_head = "الرأس", opt_random = "عشوائي",
+        lbl_target = "الهدف: —",
+        btn_check = "فحص الهدف الحالي",
+        nf_t = "تم العثور على هدف", nf_c = "%s | %d studs | %s",
+        nn_t = "لا يوجد هدف", nn_c = "لا يوجد عدو مناسب في المدى وخط الرؤية.",
+        sec_esp = "ESP اللاعبين",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "من جهة العميل فقط: Highlight + الاسم والفريق والمسافة والصحة. بدون أحداث بعيدة.",
+        tog_esp = "ESP اللاعبين", tog_names = "الأسماء والمسافة", tog_health = "شريط الصحة",
+        tog_walls = "مرئي عبر الجدران", tog_allies = "إظهار الحلفاء", sl_espdist = "مسافة ESP",
+        sec_items = "التقاط العناصر",
+        p_items_t = "التقاط صامت",
+        p_items_c = "يأخذ العناصر من الخريطة دون نقل اللاعب. يعمل مع المعطيات والأدوات والأسلحة إذا سمحت اللعبة.",
+        dd_item = "العنصر المطلوب", btn_take = "خذ العنصر",
+        sec_auto = "التقاط تلقائي",
+        tog_auto_sel = "التقاط العنصر المحدد تلقائياً",
+        tog_auto_weapons = "التقاط الأسلحة تلقائياً",
+        tog_auto_key = "التقاط البطاقة تلقائياً",
+        tog_auto_pistol = "التقاط المسدس (M9) تلقائياً",
+        tog_auto_taser = "التقاط الصاعق والأصفاد تلقائياً",
+        tog_auto_melee = "التقاط القتال القريب تلقائياً",
+        tog_auto_shield = "التقاط الدرع تلقائياً",
+        tog_auto_c4 = "التقاط C4 تلقائياً",
+        ni_missing_t = "العنصر غير موجود", ni_missing_c = "هذا العنصر غير موجود على الخريطة حالياً.",
+        ni_requested_t = "تم إرسال الالتقاط", ni_requested_c = "تم العثور على العنصر: %s. تم إرسال الطلب.",
+        ni_got_t = "تم أخذ العنصر", ni_got_c = "تم الالتقاط: %s",
+        ni_failed_t = "فشل الالتقاط", ni_failed_c = "السيرفر لم يعطِ العنصر (بعيد جداً أو غير مسموح).",
+        ni_have_t = "العنصر موجود لديك", ni_have_c = "لديك بالفعل: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "مسدس دوار", it_m9 = "M9 (مسدس)",
+        it_shield = "درع", it_keycard = "بطاقة", it_taser = "صاعق",
+        it_handcuffs = "أصفاد", it_knife = "سكين", it_hammer = "مطرقة", it_c4 = "C4",
+        p_save_t = "حفظ الإعدادات",
+        p_save_c = "تُحفظ الإعدادات في NexusHub/PrisonLife.rfld وتُستعاد بعد إعادة التشغيل.",
+        p_lang_t = "اللغة", p_lang_c = "لغة الحساب: %s (%s).",
+        sec_safety = "قواعد الأمان",
+        p_safe_t = "ما لا يفعله السكربت",
+        p_safe_c = "لا يستخدم RequestTeamChange أو ArrestPlayer أو meleeEvent أو أي remotes مصيدة. فقط ShootEvent والتقاط العناصر.",
+        p_ban_t = "تقليل خطر الحظر",
+        p_ban_c = "اجعل نسبة الخطأ 20–40% ولا تترك الأيم بوت يعمل دائماً.",
+        btn_panic = "طوارئ: إيقاف الأيم بوت", np_t = "تم إيقاف الأيم بوت", np_c = "الـ ESP ما زال يعمل.",
+        btn_reset = "إعادة ضبط السلاح", nr_t = "تم ضبط السلاح", nr_c = "تم مسح حالة التصويب. أعد تجهيز السلاح.",
+        btn_close = "إيقاف الكل وإغلاق القائمة",
+        st_off = "الهدف: — (الأيم بوت متوقف)", st_none = "الهدف: لا يوجد في المدى/الرؤية",
+        st_fmt = "الهدف: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "تم تحميل القائمة. RightShift يخفيها/يظهرها. الأيم بوت مفعل، نسبة الخطأ 0%.",
+        n_loaded_c2 = "تم تحميل القائمة. RightShift يخفيها/يظهرها. الأيم بوت مفعل، نسبة الخطأ 0% (الخطوط غير ملتقطة).",
+        n_unavail_t = "الأيم بوت غير متاح",
+        n_unavail_c1 = "ShootEvent غير موجود في هذه اللعبة. ESP والقائمة يعملان.",
+        n_unavail_c2 = "المشغل لا يدعم hookmetamethod/newcclosure. ESP يعمل.",
+    },
+    hi = {
+        tab_aim = "ऐमबॉट", tab_esp = "ESP", tab_items = "आइटम", tab_safety = "सुरक्षा",
+        sec_silent = "Silent Aim",
+        p_how_t = "यह कैसे काम करता है",
+        p_how_c = "गोलियां ShootEvent से मारने योग्य दुश्मन की ओर जाती हैं। विज़ुअल ट्रेसर लक्ष्य का पीछा करते हैं। ForceField और निर्दोष कैदी छोड़े जाते हैं।",
+        tog_aim = "ऐमबॉट चालू करें",
+        sl_miss = "मिस होने का मौका",
+        p_miss_t = "मिस होने का मौका",
+        p_miss_c = "0% — हमेशा हिट। 100% — हमेशा मिस: गोली फिर भी दुश्मन की ओर जाती है और उसके पास से निकल जाती है।",
+        sl_dist = "अधिकतम दूरी",
+        dd_target = "टारगेट मोड",
+        opt_nearest = "निकटतम दुश्मन",
+        opt_crosshair = "क्रॉसहेयर के सबसे करीब",
+        tog_visible = "सिर्फ दिखने वाले टारगेट",
+        dd_part = "शरीर का भाग",
+        opt_body = "शरीर", opt_head = "सिर", opt_random = "रैंडम",
+        lbl_target = "टारगेट: —",
+        btn_check = "वर्तमान टारगेट जांचें",
+        nf_t = "टारगेट मिला", nf_c = "%s | %d studs | %s",
+        nn_t = "कोई टारगेट नहीं", nn_c = "रेंज और लाइन ऑफ साइट में कोई उपयुक्त दुश्मन नहीं।",
+        sec_esp = "प्लेयर ESP",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "सिर्फ क्लाइंट: Highlight + नाम, टीम, दूरी और हेल्थ। कोई remote इवेंट नहीं।",
+        tog_esp = "प्लेयर ESP", tog_names = "नाम और दूरी", tog_health = "हेल्थ बार",
+        tog_walls = "दीवारों के पार दिखे", tog_allies = "साथियों को दिखाएं", sl_espdist = "ESP दूरी",
+        sec_items = "आइटम उठाना",
+        p_items_t = "साइलेंट पिकअप",
+        p_items_c = "बिना टेलीपोर्ट किए मैप से आइटम उठाता है। गेम अनुमति दे तो giver, टूल्स और हथियारों के साथ काम करता है।",
+        dd_item = "उठाने वाला आइटम", btn_take = "आइटम लें",
+        sec_auto = "ऑटो पिकअप",
+        tog_auto_sel = "चुना हुआ आइटम ऑटो लें",
+        tog_auto_weapons = "हथियार ऑटो लें",
+        tog_auto_key = "की कार्ड ऑटो लें",
+        tog_auto_pistol = "पिस्तौल (M9) ऑटो लें",
+        tog_auto_taser = "टेसर और हथकड़ी ऑटो लें",
+        tog_auto_melee = "मेली हथियार ऑटो लें",
+        tog_auto_shield = "रायट शील्ड ऑटो लें",
+        tog_auto_c4 = "C4 ऑटो लें",
+        ni_missing_t = "आइटम नहीं मिला", ni_missing_c = "यह आइटम अभी मैप पर नहीं है।",
+        ni_requested_t = "पिकअप भेजा गया", ni_requested_c = "आइटम मिला: %s। पिकअप रिक्वेस्ट भेजी गई।",
+        ni_got_t = "आइटम मिल गया", ni_got_c = "उठाया: %s",
+        ni_failed_t = "पिकअप फेल", ni_failed_c = "सर्वर ने आइटम नहीं दिया (बहुत दूर या अनुमति नहीं)।",
+        ni_have_t = "आइटम पहले से है", ni_have_c = "आपके पास पहले से है: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "रिवॉल्वर", it_m9 = "M9 (पिस्तौल)",
+        it_shield = "शील्ड", it_keycard = "की कार्ड", it_taser = "टेसर",
+        it_handcuffs = "हथकड़ी", it_knife = "चाकू", it_hammer = "हथौड़ा", it_c4 = "C4",
+        p_save_t = "सेटिंग्स सेव",
+        p_save_c = "सेटिंग्स NexusHub/PrisonLife.rfld में सेव होती हैं और रीस्टार्ट पर वापस आती हैं।",
+        p_lang_t = "भाषा", p_lang_c = "अकाउंट भाषा: %s (%s)।",
+        sec_safety = "सुरक्षा नियम",
+        p_safe_t = "स्क्रिप्ट क्या नहीं करती",
+        p_safe_c = "RequestTeamChange, ArrestPlayer, meleeEvent या honeypot remote नहीं। सिर्फ ShootEvent और आइटम पिकअप remote।",
+        p_ban_t = "बैन का खतरा कम करें",
+        p_ban_c = "मिस चांस 20–40% रखें और ऐमबॉट हमेशा चालू न छोड़ें।",
+        btn_panic = "पैनिक: ऐमबॉट बंद करें", np_t = "ऐमबॉट बंद", np_c = "ESP चालू रहेगा।",
+        btn_reset = "फंसा हथियार रीसेट करें", nr_t = "हथियार रीसेट", nr_c = "शूटिंग फ्लैग साफ हुआ। हथियार दोबारा लें।",
+        btn_close = "सब बंद करें और मेन्यू बंद करें",
+        st_off = "टारगेट: — (ऐमबॉट बंद)", st_none = "टारगेट: रेंज/दिखाई में कोई नहीं",
+        st_fmt = "टारगेट: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "मेन्यू लोड हुआ। RightShift छिपाता/दिखाता है। ऐमबॉट चालू, 0% मिस।",
+        n_loaded_c2 = "मेन्यू लोड हुआ। RightShift छिपाता/दिखाता है। ऐमबॉट चालू, 0% मिस (ट्रेसर नहीं पकड़े गए)।",
+        n_unavail_t = "ऐमबॉट उपलब्ध नहीं",
+        n_unavail_c1 = "इस गेम में ShootEvent नहीं मिला। ESP और मेन्यू काम करते हैं।",
+        n_unavail_c2 = "Executor hookmetamethod/newcclosure सपोर्ट नहीं करता। ESP काम करता है।",
+    },
+    id = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Item", tab_safety = "Keamanan",
+        sec_silent = "Silent Aim",
+        p_how_t = "Cara kerja",
+        p_how_c = "Peluru terbang ke musuh yang bisa dibunuh lewat ShootEvent. Tracer visual mengikuti target. ForceField dan tahanan tidak bersalah dilewati.",
+        tog_aim = "Aktifkan aimbot",
+        sl_miss = "Peluang meleset",
+        p_miss_t = "Peluang meleset",
+        p_miss_c = "0% — selalu kena. 100% — selalu meleset: peluru tetap menuju musuh dan lewat di sampingnya.",
+        sl_dist = "Jarak maks",
+        dd_target = "Mode target",
+        opt_nearest = "Musuh terdekat",
+        opt_crosshair = "Terdekat ke crosshair",
+        tog_visible = "Hanya target terlihat",
+        dd_part = "Bagian tubuh",
+        opt_body = "Badan", opt_head = "Kepala", opt_random = "Acak",
+        lbl_target = "Target: —",
+        btn_check = "Cek target saat ini",
+        nf_t = "Target ditemukan", nf_c = "%s | %d studs | %s",
+        nn_t = "Tidak ada target", nn_c = "Tidak ada musuh yang cocok dalam jangkauan dan garis pandang.",
+        sec_esp = "ESP pemain",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Hanya klien: Highlight + nama, tim, jarak dan health. Tanpa remote event.",
+        tog_esp = "ESP pemain", tog_names = "Nama dan jarak", tog_health = "Bar health",
+        tog_walls = "Terlihat menembus dinding", tog_allies = "Tampilkan sekutu", sl_espdist = "Jarak ESP",
+        sec_items = "Ambil item",
+        p_items_t = "Ambil senyap",
+        p_items_c = "Mengambil item dari map tanpa teleport. Bekerja dengan giver, tool, dan senjata jika game mengizinkan.",
+        dd_item = "Item yang diambil", btn_take = "Ambil item",
+        sec_auto = "Ambil otomatis",
+        tog_auto_sel = "Ambil otomatis item terpilih",
+        tog_auto_weapons = "Ambil otomatis senjata",
+        tog_auto_key = "Ambil otomatis kartu",
+        tog_auto_pistol = "Ambil otomatis pistol (M9)",
+        tog_auto_taser = "Ambil otomatis Taser & borgol",
+        tog_auto_melee = "Ambil otomatis senjata jarak dekat",
+        tog_auto_shield = "Ambil otomatis perisai",
+        tog_auto_c4 = "Ambil otomatis C4",
+        ni_missing_t = "Item tidak ditemukan", ni_missing_c = "Item ini tidak ada di map sekarang.",
+        ni_requested_t = "Permintaan dikirim", ni_requested_c = "Item ditemukan: %s. Permintaan ambil dikirim.",
+        ni_got_t = "Item diambil", ni_got_c = "Diambil: %s",
+        ni_failed_t = "Gagal mengambil", ni_failed_c = "Server tidak memberi item (terlalu jauh atau tidak diizinkan).",
+        ni_have_t = "Item sudah ada", ni_have_c = "Kamu sudah punya: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistol)",
+        it_shield = "Perisai", it_keycard = "Kartu", it_taser = "Taser",
+        it_handcuffs = "Borgol", it_knife = "Pisau", it_hammer = "Palu", it_c4 = "C4",
+        p_save_t = "Simpan pengaturan",
+        p_save_c = "Pengaturan disimpan di NexusHub/PrisonLife.rfld dan dipulihkan setelah restart.",
+        p_lang_t = "Bahasa", p_lang_c = "Bahasa akun: %s (%s).",
+        sec_safety = "Aturan keamanan",
+        p_safe_t = "Yang TIDAK dilakukan script",
+        p_safe_c = "Tidak memakai RequestTeamChange, ArrestPlayer, meleeEvent atau honeypot remote. Hanya ShootEvent dan remote ambil item.",
+        p_ban_t = "Mengurangi risiko ban",
+        p_ban_c = "Jaga peluang meleset 20–40% dan jangan biarkan aimbot menyala terus.",
+        btn_panic = "Panik: matikan aimbot", np_t = "Aimbot dimatikan", np_c = "ESP tetap aktif.",
+        btn_reset = "Reset senjata macet", nr_t = "Senjata direset", nr_c = "Flag tembak dibersihkan. Pakai senjata lagi.",
+        btn_close = "Matikan semua dan tutup menu",
+        st_off = "Target: — (aimbot mati)", st_none = "Target: tidak ada dalam jangkauan/pandangan",
+        st_fmt = "Target: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menu dimuat. RightShift sembunyikan/tampilkan. Aimbot aktif, 0% meleset.",
+        n_loaded_c2 = "Menu dimuat. RightShift sembunyikan/tampilkan. Aimbot aktif, 0% meleset (tracer tidak dicegat).",
+        n_unavail_t = "Aimbot tidak tersedia",
+        n_unavail_c1 = "ShootEvent tidak ditemukan di game ini. ESP dan menu tetap bekerja.",
+        n_unavail_c2 = "Executor tidak mendukung hookmetamethod/newcclosure. ESP tetap bekerja.",
+    },
+    vi = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Vật phẩm", tab_safety = "An toàn",
+        sec_silent = "Silent Aim",
+        p_how_t = "Cách hoạt động",
+        p_how_c = "Đạn bay tới kẻ địch có thể giết qua ShootEvent. Vệt đạn cũng bay tới mục tiêu. Bỏ qua ForceField và tù nhân vô tội.",
+        tog_aim = "Bật aimbot",
+        sl_miss = "Tỷ lệ trượt",
+        p_miss_t = "Tỷ lệ trượt",
+        p_miss_c = "0% — luôn trúng. 100% — luôn trượt: đạn vẫn bay về phía địch và lướt qua bên cạnh.",
+        sl_dist = "Khoảng cách tối đa",
+        dd_target = "Chế độ mục tiêu",
+        opt_nearest = "Kẻ địch gần nhất",
+        opt_crosshair = "Gần tâm ngắm nhất",
+        tog_visible = "Chỉ mục tiêu nhìn thấy",
+        dd_part = "Bộ phận cơ thể",
+        opt_body = "Thân", opt_head = "Đầu", opt_random = "Ngẫu nhiên",
+        lbl_target = "Mục tiêu: —",
+        btn_check = "Kiểm tra mục tiêu hiện tại",
+        nf_t = "Đã tìm thấy mục tiêu", nf_c = "%s | %d studs | %s",
+        nn_t = "Không có mục tiêu", nn_c = "Không có kẻ địch phù hợp trong tầm và tầm nhìn.",
+        sec_esp = "ESP người chơi",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Chỉ phía client: Highlight + tên, đội, khoảng cách và máu. Không gửi remote.",
+        tog_esp = "ESP người chơi", tog_names = "Tên và khoảng cách", tog_health = "Thanh máu",
+        tog_walls = "Nhìn xuyên tường", tog_allies = "Hiện đồng đội", sl_espdist = "Khoảng cách ESP",
+        sec_items = "Nhặt vật phẩm",
+        p_items_t = "Nhặt im lặng",
+        p_items_c = "Lấy vật phẩm trên bản đồ mà không dịch chuyển. Hoạt động với giver, dụng cụ và vũ khí nếu game cho phép.",
+        dd_item = "Vật phẩm cần lấy", btn_take = "Lấy vật phẩm",
+        sec_auto = "Tự động nhặt",
+        tog_auto_sel = "Tự nhặt vật phẩm đã chọn",
+        tog_auto_weapons = "Tự nhặt vũ khí",
+        tog_auto_key = "Tự nhặt thẻ từ",
+        tog_auto_pistol = "Tự nhặt súng ngắn (M9)",
+        tog_auto_taser = "Tự nhặt Taser & còng",
+        tog_auto_melee = "Tự nhặt vũ khí cận chiến",
+        tog_auto_shield = "Tự nhặt khiên",
+        tog_auto_c4 = "Tự nhặt C4",
+        ni_missing_t = "Không tìm thấy vật phẩm", ni_missing_c = "Vật phẩm này hiện không có trên bản đồ.",
+        ni_requested_t = "Đã gửi yêu cầu", ni_requested_c = "Đã tìm thấy: %s. Đã gửi yêu cầu nhặt.",
+        ni_got_t = "Đã lấy vật phẩm", ni_got_c = "Đã nhặt: %s",
+        ni_failed_t = "Nhặt thất bại", ni_failed_c = "Server không đưa vật phẩm (quá xa hoặc không cho phép).",
+        ni_have_t = "Đã có vật phẩm", ni_have_c = "Bạn đã có: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Súng lục ổ xoay", it_m9 = "M9 (súng ngắn)",
+        it_shield = "Khiên", it_keycard = "Thẻ từ", it_taser = "Taser",
+        it_handcuffs = "Còng tay", it_knife = "Dao", it_hammer = "Búa", it_c4 = "C4",
+        p_save_t = "Lưu cài đặt",
+        p_save_c = "Cài đặt được lưu vào NexusHub/PrisonLife.rfld và khôi phục sau khi khởi động lại.",
+        p_lang_t = "Ngôn ngữ", p_lang_c = "Ngôn ngữ tài khoản: %s (%s).",
+        sec_safety = "Quy tắc an toàn",
+        p_safe_t = "Script KHÔNG làm gì",
+        p_safe_c = "Không gọi RequestTeamChange, ArrestPlayer, meleeEvent hay remote honeypot. Chỉ dùng ShootEvent và remote nhặt vật phẩm.",
+        p_ban_t = "Giảm rủi ro bị ban",
+        p_ban_c = "Để tỷ lệ trượt 20–40% và đừng bật aimbot liên tục.",
+        btn_panic = "Hoảng loạn: tắt aimbot", np_t = "Đã tắt aimbot", np_c = "ESP vẫn bật.",
+        btn_reset = "Reset súng bị kẹt", nr_t = "Đã reset súng", nr_c = "Đã xóa cờ bắn. Hãy trang bị lại súng.",
+        btn_close = "Tắt tất cả và đóng menu",
+        st_off = "Mục tiêu: — (aimbot tắt)", st_none = "Mục tiêu: không có trong tầm/nhìn",
+        st_fmt = "Mục tiêu: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Đã tải menu. RightShift ẩn/hiện. Aimbot bật, 0% trượt.",
+        n_loaded_c2 = "Đã tải menu. RightShift ẩn/hiện. Aimbot bật, 0% trượt (chưa chặn vệt đạn).",
+        n_unavail_t = "Aimbot không khả dụng",
+        n_unavail_c1 = "Không tìm thấy ShootEvent trong game này. ESP và menu vẫn hoạt động.",
+        n_unavail_c2 = "Executor không hỗ trợ hookmetamethod/newcclosure. ESP vẫn hoạt động.",
+    },
+    th = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "ไอเท็ม", tab_safety = "ความปลอดภัย",
+        sec_silent = "Silent Aim",
+        p_how_t = "วิธีการทำงาน",
+        p_how_c = "กระสุนวิ่งไปยังศัตรูที่ฆ่าได้ผ่าน ShootEvent เส้นกระสุนก็ไปยังเป้าหมาย ข้าม ForceField และนักโทษบริสุทธิ์",
+        tog_aim = "เปิด aimbot",
+        sl_miss = "โอกาสพลาด",
+        p_miss_t = "โอกาสพลาด",
+        p_miss_c = "0% — ยิงโดนเสมอ 100% — พลาดเสมอ: กระสุนยังวิ่งไปทางศัตรูและผ่านข้างๆ",
+        sl_dist = "ระยะสูงสุด",
+        dd_target = "โหมดเป้าหมาย",
+        opt_nearest = "ศัตรูที่ใกล้ที่สุด",
+        opt_crosshair = "ใกล้จุดเล็งที่สุด",
+        tog_visible = "เฉพาะเป้าหมายที่มองเห็น",
+        dd_part = "ส่วนของร่างกาย",
+        opt_body = "ลำตัว", opt_head = "หัว", opt_random = "สุ่ม",
+        lbl_target = "เป้าหมาย: —",
+        btn_check = "ตรวจสอบเป้าหมายปัจจุบัน",
+        nf_t = "พบเป้าหมาย", nf_c = "%s | %d studs | %s",
+        nn_t = "ไม่มีเป้าหมาย", nn_c = "ไม่มีศัตรูที่เหมาะสมในระยะและแนวสายตา",
+        sec_esp = "ESP ผู้เล่น",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "ฝั่งไคลเอนต์เท่านั้น: Highlight + ชื่อ ทีม ระยะ และพลังชีวิต ไม่มี remote",
+        tog_esp = "ESP ผู้เล่น", tog_names = "ชื่อและระยะ", tog_health = "แถบพลังชีวิต",
+        tog_walls = "มองเห็นผ่านกำแพง", tog_allies = "แสดงพวกพ้อง", sl_espdist = "ระยะ ESP",
+        sec_items = "เก็บไอเท็ม",
+        p_items_t = "เก็บแบบเงียบ",
+        p_items_c = "เก็บไอเท็มบนแผนที่โดยไม่วาร์ป ใช้ได้กับ giver เครื่องมือ และอาวุธหากเกมอนุญาต",
+        dd_item = "ไอเท็มที่จะเก็บ", btn_take = "เก็บไอเท็ม",
+        sec_auto = "เก็บอัตโนมัติ",
+        tog_auto_sel = "เก็บไอเท็มที่เลือกอัตโนมัติ",
+        tog_auto_weapons = "เก็บอาวุธอัตโนมัติ",
+        tog_auto_key = "เก็บคีย์การ์ดอัตโนมัติ",
+        tog_auto_pistol = "เก็บปืนพก (M9) อัตโนมัติ",
+        tog_auto_taser = "เก็บ Taser และกุญแจมืออัตโนมัติ",
+        tog_auto_melee = "เก็บอาวุธระยะประชิดอัตโนมัติ",
+        tog_auto_shield = "เก็บโล่อัตโนมัติ",
+        tog_auto_c4 = "เก็บ C4 อัตโนมัติ",
+        ni_missing_t = "ไม่พบไอเท็ม", ni_missing_c = "ตอนนี้ไม่มีไอเท็มนี้บนแผนที่",
+        ni_requested_t = "ส่งคำขอเก็บแล้ว", ni_requested_c = "พบไอเท็ม: %s ส่งคำขอเก็บแล้ว",
+        ni_got_t = "ได้ไอเท็มแล้ว", ni_got_c = "เก็บได้: %s",
+        ni_failed_t = "เก็บไม่สำเร็จ", ni_failed_c = "เซิร์ฟเวอร์ไม่ให้ไอเท็ม (ไกลเกินไปหรือไม่อนุญาต)",
+        ni_have_t = "มีไอเท็มแล้ว", ni_have_c = "คุณมีแล้ว: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "ปืนลูกโม่", it_m9 = "M9 (ปืนพก)",
+        it_shield = "โล่", it_keycard = "คีย์การ์ด", it_taser = "Taser",
+        it_handcuffs = "กุญแจมือ", it_knife = "มีด", it_hammer = "ค้อน", it_c4 = "C4",
+        p_save_t = "บันทึกการตั้งค่า",
+        p_save_c = "บันทึกการตั้งค่าไว้ที่ NexusHub/PrisonLife.rfld และคืนค่าเมื่อเริ่มใหม่",
+        p_lang_t = "ภาษา", p_lang_c = "ภาษาบัญชี: %s (%s)",
+        sec_safety = "กฎความปลอดภัย",
+        p_safe_t = "สิ่งที่สคริปต์ไม่ทำ",
+        p_safe_c = "ไม่เรียก RequestTeamChange, ArrestPlayer, meleeEvent หรือ honeypot remote ใช้แค่ ShootEvent และ remote เก็บไอเท็ม",
+        p_ban_t = "ลดความเสี่ยงโดนแบน",
+        p_ban_c = "ตั้งโอกาสพลาด 20–40% และอย่าเปิด aimbot ตลอดเวลา",
+        btn_panic = "ฉุกเฉิน: ปิด aimbot", np_t = "ปิด aimbot แล้ว", np_c = "ESP ยังทำงาน",
+        btn_reset = "รีเซ็ตปืนค้าง", nr_t = "รีเซ็ตปืนแล้ว", nr_c = "ล้างสถานะการยิงแล้ว ติดตั้งอาวุธใหม่",
+        btn_close = "ปิดทั้งหมดและปิดเมนู",
+        st_off = "เป้าหมาย: — (aimbot ปิด)", st_none = "เป้าหมาย: ไม่มีในระยะ/สายตา",
+        st_fmt = "เป้าหมาย: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "โหลดเมนูแล้ว RightShift ซ่อน/แสดง aimbot เปิด พลาด 0%",
+        n_loaded_c2 = "โหลดเมนูแล้ว RightShift ซ่อน/แสดง aimbot เปิด พลาด 0% (ไม่ได้ดักเส้นกระสุน)",
+        n_unavail_t = "aimbot ใช้ไม่ได้",
+        n_unavail_c1 = "ไม่พบ ShootEvent ในเกมนี้ ESP และเมนูยังทำงาน",
+        n_unavail_c2 = "Executor ไม่รองรับ hookmetamethod/newcclosure ESP ยังทำงาน",
+    },
+    ja = {
+        tab_aim = "エイムボット", tab_esp = "ESP", tab_items = "アイテム", tab_safety = "安全",
+        sec_silent = "Silent Aim",
+        p_how_t = "仕組み",
+        p_how_c = "通常の ShootEvent で倒せる敵に弾を飛ばします。視覚的な弾道も目標へ向かいます。ForceField と無実の囚人は除外されます。",
+        tog_aim = "エイムボットを有効化",
+        sl_miss = "外れる確率",
+        p_miss_t = "外れる確率",
+        p_miss_c = "0% — 必ず命中。100% — 必ず外れる：弾は敵の方向へ飛び、横を通過します。",
+        sl_dist = "最大距離",
+        dd_target = "ターゲットモード",
+        opt_nearest = "最も近い敵",
+        opt_crosshair = "照準に最も近い敵",
+        tog_visible = "見える敵のみ",
+        dd_part = "命中部位",
+        opt_body = "胴体", opt_head = "頭", opt_random = "ランダム",
+        lbl_target = "ターゲット: —",
+        btn_check = "現在のターゲットを確認",
+        nf_t = "ターゲット発見", nf_c = "%s | %d studs | %s",
+        nn_t = "ターゲットなし", nn_c = "範囲内・視界内に適切な敵がいません。",
+        sec_esp = "プレイヤー ESP",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "クライアント側のみ：Highlight + 名前、チーム、距離、体力。Remote イベントなし。",
+        tog_esp = "プレイヤー ESP", tog_names = "名前と距離", tog_health = "体力バー",
+        tog_walls = "壁越しに見える", tog_allies = "味方も表示", sl_espdist = "ESP 距離",
+        sec_items = "アイテム取得",
+        p_items_t = "サイレント取得",
+        p_items_c = "テレポートせずにマップ上のアイテムを取ります。ゲームが許可すれば giver、ツール、武器に対応。",
+        dd_item = "取るアイテム", btn_take = "アイテムを取る",
+        sec_auto = "自動取得",
+        tog_auto_sel = "選択アイテムを自動取得",
+        tog_auto_weapons = "武器を自動取得",
+        tog_auto_key = "キーカードを自動取得",
+        tog_auto_pistol = "ピストル (M9) を自動取得",
+        tog_auto_taser = "テーザーと手錠を自動取得",
+        tog_auto_melee = "近接武器を自動取得",
+        tog_auto_shield = "盾を自動取得",
+        tog_auto_c4 = "C4 を自動取得",
+        ni_missing_t = "アイテムなし", ni_missing_c = "このアイテムは今マップにありません。",
+        ni_requested_t = "取得リクエスト送信", ni_requested_c = "発見: %s。取得リクエストを送信しました。",
+        ni_got_t = "アイテム取得", ni_got_c = "取得: %s",
+        ni_failed_t = "取得失敗", ni_failed_c = "サーバーがアイテムを渡しませんでした（遠すぎるか不可）。",
+        ni_have_t = "すでに所持", ni_have_c = "すでに所持: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "リボルバー", it_m9 = "M9 (ピストル)",
+        it_shield = "盾", it_keycard = "キーカード", it_taser = "テーザー",
+        it_handcuffs = "手錠", it_knife = "ナイフ", it_hammer = "ハンマー", it_c4 = "C4",
+        p_save_t = "設定の保存",
+        p_save_c = "設定は NexusHub/PrisonLife.rfld に保存され、再起動後に復元されます。",
+        p_lang_t = "言語", p_lang_c = "アカウント言語: %s (%s)。",
+        sec_safety = "安全ルール",
+        p_safe_t = "スクリプトがしないこと",
+        p_safe_c = "RequestTeamChange、ArrestPlayer、meleeEvent などの honeypot remote は使いません。通常の ShootEvent とアイテム取得 remote のみ。",
+        p_ban_t = "BAN リスクを下げる",
+        p_ban_c = "外れる確率を 20–40% にし、エイムボットを常時オンにしないでください。",
+        btn_panic = "パニック: エイムボット停止", np_t = "エイムボット停止", np_c = "ESP は有効のままです。",
+        btn_reset = "武器の詰まりをリセット", nr_t = "武器をリセット", nr_c = "射撃フラグを解除しました。武器を再装備してください。",
+        btn_close = "すべて停止してメニューを閉じる",
+        st_off = "ターゲット: — (エイムボット停止)", st_none = "ターゲット: 範囲/視界内になし",
+        st_fmt = "ターゲット: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "メニュー読み込み完了。RightShift で表示切替。エイムボット有効、外れ 0%。",
+        n_loaded_c2 = "メニュー読み込み完了。RightShift で表示切替。エイムボット有効、外れ 0%（弾道未捕捉）。",
+        n_unavail_t = "エイムボット利用不可",
+        n_unavail_c1 = "このゲームに ShootEvent がありません。ESP とメニューは動作します。",
+        n_unavail_c2 = "Executor が hookmetamethod/newcclosure 非対応です。ESP は動作します。",
+    },
+    ko = {
+        tab_aim = "에임봇", tab_esp = "ESP", tab_items = "아이템", tab_safety = "안전",
+        sec_silent = "Silent Aim",
+        p_how_t = "작동 방식",
+        p_how_c = "일반 ShootEvent로 처치 가능한 적에게 총알을 보냅니다. 시각적 탄도도 목표로 향합니다. ForceField와 무고한 죄수는 제외됩니다.",
+        tog_aim = "에임봇 켜기",
+        sl_miss = "빗나갈 확률",
+        p_miss_t = "빗나갈 확률",
+        p_miss_c = "0% — 항상 명중. 100% — 항상 빗나감: 총알은 적 쪽으로 날아가 옆을 스칩니다.",
+        sl_dist = "최대 거리",
+        dd_target = "목표 모드",
+        opt_nearest = "가장 가까운 적",
+        opt_crosshair = "조준점에 가장 가까운 적",
+        tog_visible = "보이는 대상만",
+        dd_part = "맞출 부위",
+        opt_body = "몸통", opt_head = "머리", opt_random = "무작위",
+        lbl_target = "목표: —",
+        btn_check = "현재 목표 확인",
+        nf_t = "목표 발견", nf_c = "%s | %d studs | %s",
+        nn_t = "목표 없음", nn_c = "사거리와 시야 내에 적합한 적이 없습니다.",
+        sec_esp = "플레이어 ESP",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "클라이언트 전용: Highlight + 이름, 팀, 거리, 체력. Remote 이벤트 없음.",
+        tog_esp = "플레이어 ESP", tog_names = "이름과 거리", tog_health = "체력 바",
+        tog_walls = "벽 너머 보기", tog_allies = "아군 표시", sl_espdist = "ESP 거리",
+        sec_items = "아이템 줍기",
+        p_items_t = "조용한 줍기",
+        p_items_c = "텔레포트 없이 맵의 아이템을 줍습니다. 게임이 허용하면 giver, 도구, 무기에 작동합니다.",
+        dd_item = "줍을 아이템", btn_take = "아이템 줍기",
+        sec_auto = "자동 줍기",
+        tog_auto_sel = "선택 아이템 자동 줍기",
+        tog_auto_weapons = "무기 자동 줍기",
+        tog_auto_key = "키카드 자동 줍기",
+        tog_auto_pistol = "권총 (M9) 자동 줍기",
+        tog_auto_taser = "테이저와 수갑 자동 줍기",
+        tog_auto_melee = "근접 무기 자동 줍기",
+        tog_auto_shield = "방패 자동 줍기",
+        tog_auto_c4 = "C4 자동 줍기",
+        ni_missing_t = "아이템 없음", ni_missing_c = "지금 맵에 이 아이템이 없습니다.",
+        ni_requested_t = "줍기 요청 전송", ni_requested_c = "아이템 발견: %s. 줍기 요청을 보냈습니다.",
+        ni_got_t = "아이템 획득", ni_got_c = "획득: %s",
+        ni_failed_t = "줍기 실패", ni_failed_c = "서버가 아이템을 주지 않았습니다 (너무 멀거나 불가).",
+        ni_have_t = "이미 보유", ni_have_c = "이미 보유 중: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "리볼버", it_m9 = "M9 (권총)",
+        it_shield = "방패", it_keycard = "키카드", it_taser = "테이저",
+        it_handcuffs = "수갑", it_knife = "칼", it_hammer = "망치", it_c4 = "C4",
+        p_save_t = "설정 저장",
+        p_save_c = "설정은 NexusHub/PrisonLife.rfld에 저장되며 재시작 후 복원됩니다.",
+        p_lang_t = "언어", p_lang_c = "계정 언어: %s (%s).",
+        sec_safety = "안전 규칙",
+        p_safe_t = "스크립트가 하지 않는 것",
+        p_safe_c = "RequestTeamChange, ArrestPlayer, meleeEvent 같은 honeypot remote를 쓰지 않습니다. ShootEvent와 아이템 줍기 remote만 사용.",
+        p_ban_t = "밴 위험 줄이기",
+        p_ban_c = "빗나갈 확률을 20–40%로 두고 에임봇을 항상 켜두지 마세요.",
+        btn_panic = "패닉: 에임봇 끄기", np_t = "에임봇 꺼짐", np_c = "ESP는 유지됩니다.",
+        btn_reset = "멈춘 총 리셋", nr_t = "총 리셋됨", nr_c = "발사 플래그를 초기화했습니다. 무기를 다시 장착하세요.",
+        btn_close = "모두 끄고 메뉴 닫기",
+        st_off = "목표: — (에임봇 꺼짐)", st_none = "목표: 사거리/시야에 없음",
+        st_fmt = "목표: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "메뉴 로드 완료. RightShift로 숨기기/보기. 에임봇 켜짐, 빗나감 0%.",
+        n_loaded_c2 = "메뉴 로드 완료. RightShift로 숨기기/보기. 에임봇 켜짐, 빗나감 0% (탄도 미가로챔).",
+        n_unavail_t = "에임봇 사용 불가",
+        n_unavail_c1 = "이 게임에 ShootEvent가 없습니다. ESP와 메뉴는 작동합니다.",
+        n_unavail_c2 = "Executor가 hookmetamethod/newcclosure를 지원하지 않습니다. ESP는 작동합니다.",
+    },
+    zh = {
+        tab_aim = "自瞄", tab_esp = "透视", tab_items = "物品", tab_safety = "安全",
+        sec_silent = "Silent Aim",
+        p_how_t = "工作原理",
+        p_how_c = "子弹通过正常 ShootEvent 飞向可击杀的敌人。视觉弹道也会跟随目标。跳过 ForceField 和无辜囚犯。",
+        tog_aim = "启用自瞄",
+        sl_miss = "未命中概率",
+        p_miss_t = "未命中概率",
+        p_miss_c = "0% — 必定命中。100% — 必定未命中：子弹仍飞向敌人并从其旁边掠过。",
+        sl_dist = "最大距离",
+        dd_target = "目标模式",
+        opt_nearest = "最近的敌人",
+        opt_crosshair = "最接近准星的敌人",
+        tog_visible = "仅可见目标",
+        dd_part = "命中部位",
+        opt_body = "身体", opt_head = "头部", opt_random = "随机",
+        lbl_target = "目标：—",
+        btn_check = "检查当前目标",
+        nf_t = "找到目标", nf_c = "%s | %d studs | %s",
+        nn_t = "没有目标", nn_c = "范围内和视野内没有合适的敌人。",
+        sec_esp = "玩家透视",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "仅客户端：Highlight + 名字、队伍、距离和生命值。不发送远程事件。",
+        tog_esp = "玩家透视", tog_names = "名字和距离", tog_health = "生命条",
+        tog_walls = "穿墙可见", tog_allies = "显示队友", sl_espdist = "透视距离",
+        sec_items = "拾取物品",
+        p_items_t = "静默拾取",
+        p_items_c = "不传送即可拾取地图上的物品。游戏允许时支持发放器、掉落工具和武器。",
+        dd_item = "要拾取的物品", btn_take = "拾取物品",
+        sec_auto = "自动拾取",
+        tog_auto_sel = "自动拾取所选物品",
+        tog_auto_weapons = "自动拾取武器",
+        tog_auto_key = "自动拾取门禁卡",
+        tog_auto_pistol = "自动拾取手枪 (M9)",
+        tog_auto_taser = "自动拾取电击枪和手铐",
+        tog_auto_melee = "自动拾取近战武器",
+        tog_auto_shield = "自动拾取防暴盾",
+        tog_auto_c4 = "自动拾取 C4",
+        ni_missing_t = "未找到物品", ni_missing_c = "地图上现在没有这个物品。",
+        ni_requested_t = "已发送拾取请求", ni_requested_c = "找到物品：%s。已发送拾取请求。",
+        ni_got_t = "已拾取物品", ni_got_c = "已拾取：%s",
+        ni_failed_t = "拾取失败", ni_failed_c = "服务器没有给予物品（太远或不允许）。",
+        ni_have_t = "已拥有物品", ni_have_c = "你已经拥有：%s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "左轮手枪", it_m9 = "M9（手枪）",
+        it_shield = "防暴盾", it_keycard = "门禁卡", it_taser = "电击枪",
+        it_handcuffs = "手铐", it_knife = "小刀", it_hammer = "锤子", it_c4 = "C4",
+        p_save_t = "保存设置",
+        p_save_c = "设置保存在 NexusHub/PrisonLife.rfld，重启后自动恢复。",
+        p_lang_t = "语言", p_lang_c = "账号语言：%s (%s)。",
+        sec_safety = "安全规则",
+        p_safe_t = "脚本不会做什么",
+        p_safe_c = "不调用 RequestTeamChange、ArrestPlayer、meleeEvent 等蜜罐远程。只使用正常 ShootEvent 和物品拾取远程。",
+        p_ban_t = "降低封号风险",
+        p_ban_c = "保持 20–40% 未命中概率，不要一直开着自瞄。",
+        btn_panic = "紧急：关闭自瞄", np_t = "自瞄已关闭", np_c = "透视保持开启。",
+        btn_reset = "重置卡住的枪", nr_t = "枪械已重置", nr_c = "射击标志已清除。请重新装备武器。",
+        btn_close = "关闭全部并关闭菜单",
+        st_off = "目标：—（自瞄已关闭）", st_none = "目标：范围/视野内没有",
+        st_fmt = "目标：%s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "菜单已加载。RightShift 隐藏/显示。自瞄已开启，未命中 0%。",
+        n_loaded_c2 = "菜单已加载。RightShift 隐藏/显示。自瞄已开启，未命中 0%（弹道未拦截）。",
+        n_unavail_t = "自瞄不可用",
+        n_unavail_c1 = "此游戏未找到 ShootEvent。透视和菜单仍可用。",
+        n_unavail_c2 = "执行器不支持 hookmetamethod/newcclosure。透视仍可用。",
+    },
+    zh_tw = {
+        tab_aim = "自瞄", tab_esp = "透視", tab_items = "物品", tab_safety = "安全",
+        sec_silent = "Silent Aim",
+        p_how_t = "運作方式",
+        p_how_c = "子彈透過正常 ShootEvent 飛向可擊殺的敵人。視覺彈道也會跟隨目標。跳過 ForceField 和無辜囚犯。",
+        tog_aim = "啟用自瞄",
+        sl_miss = "未命中機率",
+        p_miss_t = "未命中機率",
+        p_miss_c = "0% — 必定命中。100% — 必定未命中：子彈仍飛向敵人並從旁邊掠過。",
+        sl_dist = "最大距離",
+        dd_target = "目標模式",
+        opt_nearest = "最近的敵人",
+        opt_crosshair = "最接近準星的敵人",
+        tog_visible = "僅可見目標",
+        dd_part = "命中部位",
+        opt_body = "身體", opt_head = "頭部", opt_random = "隨機",
+        lbl_target = "目標：—",
+        btn_check = "檢查目前目標",
+        nf_t = "找到目標", nf_c = "%s | %d studs | %s",
+        nn_t = "沒有目標", nn_c = "範圍內與視野內沒有合適的敵人。",
+        sec_esp = "玩家透視",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "僅用戶端：Highlight + 名字、隊伍、距離和生命值。不發送遠端事件。",
+        tog_esp = "玩家透視", tog_names = "名字和距離", tog_health = "生命條",
+        tog_walls = "穿牆可見", tog_allies = "顯示隊友", sl_espdist = "透視距離",
+        sec_items = "拾取物品",
+        p_items_t = "靜默拾取",
+        p_items_c = "不傳送即可拾取地圖上的物品。遊戲允許時支援發放器、掉落工具和武器。",
+        dd_item = "要拾取的物品", btn_take = "拾取物品",
+        sec_auto = "自動拾取",
+        tog_auto_sel = "自動拾取所選物品",
+        tog_auto_weapons = "自動拾取武器",
+        tog_auto_key = "自動拾取門禁卡",
+        tog_auto_pistol = "自動拾取手槍 (M9)",
+        tog_auto_taser = "自動拾取電擊槍和手銬",
+        tog_auto_melee = "自動拾取近戰武器",
+        tog_auto_shield = "自動拾取防暴盾",
+        tog_auto_c4 = "自動拾取 C4",
+        ni_missing_t = "未找到物品", ni_missing_c = "地圖上現在沒有這個物品。",
+        ni_requested_t = "已發送拾取請求", ni_requested_c = "找到物品：%s。已發送拾取請求。",
+        ni_got_t = "已拾取物品", ni_got_c = "已拾取：%s",
+        ni_failed_t = "拾取失敗", ni_failed_c = "伺服器沒有給予物品（太遠或不允許）。",
+        ni_have_t = "已擁有物品", ni_have_c = "你已經擁有：%s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "左輪手槍", it_m9 = "M9（手槍）",
+        it_shield = "防暴盾", it_keycard = "門禁卡", it_taser = "電擊槍",
+        it_handcuffs = "手銬", it_knife = "小刀", it_hammer = "錘子", it_c4 = "C4",
+        p_save_t = "儲存設定",
+        p_save_c = "設定儲存在 NexusHub/PrisonLife.rfld，重新啟動後自動還原。",
+        p_lang_t = "語言", p_lang_c = "帳號語言：%s (%s)。",
+        sec_safety = "安全規則",
+        p_safe_t = "腳本不會做什麼",
+        p_safe_c = "不呼叫 RequestTeamChange、ArrestPlayer、meleeEvent 等蜜罐遠端。只使用正常 ShootEvent 和物品拾取遠端。",
+        p_ban_t = "降低封鎖風險",
+        p_ban_c = "保持 20–40% 未命中機率，不要一直開著自瞄。",
+        btn_panic = "緊急：關閉自瞄", np_t = "自瞄已關閉", np_c = "透視保持開啟。",
+        btn_reset = "重設卡住的槍", nr_t = "槍械已重設", nr_c = "射擊旗標已清除。請重新裝備武器。",
+        btn_close = "關閉全部並關閉選單",
+        st_off = "目標：—（自瞄已關閉）", st_none = "目標：範圍/視野內沒有",
+        st_fmt = "目標：%s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "選單已載入。RightShift 隱藏/顯示。自瞄已開啟，未命中 0%。",
+        n_loaded_c2 = "選單已載入。RightShift 隱藏/顯示。自瞄已開啟，未命中 0%（彈道未攔截）。",
+        n_unavail_t = "自瞄不可用",
+        n_unavail_c1 = "此遊戲未找到 ShootEvent。透視和選單仍可用。",
+        n_unavail_c2 = "執行器不支援 hookmetamethod/newcclosure。透視仍可用。",
+    },
+    pl = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Przedmioty", tab_safety = "Bezpieczeństwo",
+        sec_silent = "Silent Aim",
+        p_how_t = "Jak to działa",
+        p_how_c = "Pociski lecą do zabijalnego wroga przez ShootEvent. Smugi też lecą do celu. ForceField i niewinni więźniowie są pomijani.",
+        tog_aim = "Włącz aimbot",
+        sl_miss = "Szansa pudła",
+        p_miss_t = "Szansa pudła",
+        p_miss_c = "0% — zawsze trafia. 100% — zawsze pudłuje: pocisk leci w stronę wroga i przelatuje obok.",
+        sl_dist = "Maks. dystans",
+        dd_target = "Tryb celu",
+        opt_nearest = "Najbliższy wróg",
+        opt_crosshair = "Najbliżej celownika",
+        tog_visible = "Tylko widoczne cele",
+        dd_part = "Część ciała",
+        opt_body = "Ciało", opt_head = "Głowa", opt_random = "Losowo",
+        lbl_target = "Cel: —",
+        btn_check = "Sprawdź aktualny cel",
+        nf_t = "Znaleziono cel", nf_c = "%s | %d studs | %s",
+        nn_t = "Brak celu", nn_c = "Brak odpowiedniego wroga w zasięgu i linii wzroku.",
+        sec_esp = "ESP graczy",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Tylko klient: Highlight + nazwa, drużyna, dystans i zdrowie. Bez zdarzeń remote.",
+        tog_esp = "ESP graczy", tog_names = "Nazwy i dystans", tog_health = "Pasek zdrowia",
+        tog_walls = "Widoczne przez ściany", tog_allies = "Pokaż sojuszników", sl_espdist = "Dystans ESP",
+        sec_items = "Podnoszenie przedmiotów",
+        p_items_t = "Ciche podnoszenie",
+        p_items_c = "Bierze przedmioty z mapy bez teleportu. Działa z giverami, narzędziami i bronią, jeśli gra pozwala.",
+        dd_item = "Przedmiot do wzięcia", btn_take = "Weź przedmiot",
+        sec_auto = "Auto podnoszenie",
+        tog_auto_sel = "Auto bierz wybrany przedmiot",
+        tog_auto_weapons = "Auto bierz bronie",
+        tog_auto_key = "Auto bierz kartę",
+        tog_auto_pistol = "Auto bierz pistolet (M9)",
+        tog_auto_taser = "Auto bierz Taser i kajdanki",
+        tog_auto_melee = "Auto bierz broń białą",
+        tog_auto_shield = "Auto bierz tarczę",
+        tog_auto_c4 = "Auto bierz C4",
+        ni_missing_t = "Nie znaleziono przedmiotu", ni_missing_c = "Tego przedmiotu nie ma teraz na mapie.",
+        ni_requested_t = "Wysłano podniesienie", ni_requested_c = "Znaleziono: %s. Wysłano prośbę o podniesienie.",
+        ni_got_t = "Wzięto przedmiot", ni_got_c = "Podniesiono: %s",
+        ni_failed_t = "Nie udało się podnieść", ni_failed_c = "Serwer nie dał przedmiotu (za daleko lub brak zgody).",
+        ni_have_t = "Przedmiot już jest", ni_have_c = "Masz już: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Rewolwer", it_m9 = "M9 (pistolet)",
+        it_shield = "Tarcza", it_keycard = "Karta", it_taser = "Taser",
+        it_handcuffs = "Kajdanki", it_knife = "Nóż", it_hammer = "Młotek", it_c4 = "C4",
+        p_save_t = "Zapisywanie ustawień",
+        p_save_c = "Ustawienia są zapisywane w NexusHub/PrisonLife.rfld i przywracane po restarcie.",
+        p_lang_t = "Język", p_lang_c = "Język konta: %s (%s).",
+        sec_safety = "Zasady bezpieczeństwa",
+        p_safe_t = "Czego skrypt NIE robi",
+        p_safe_c = "Brak RequestTeamChange, ArrestPlayer, meleeEvent i innych honeypot remote. Tylko ShootEvent i remote podnoszenia.",
+        p_ban_t = "Jak zmniejszyć ryzyko bana",
+        p_ban_c = "Utrzymuj 20–40% szansy pudła i nie zostawiaj aimbota włączonego na stałe.",
+        btn_panic = "Panika: wyłącz aimbot", np_t = "Aimbot wyłączony", np_c = "ESP nadal działa.",
+        btn_reset = "Reset zawieszonej broni", nr_t = "Broń zresetowana", nr_c = "Flaga strzału wyczyszczona. Załóż broń ponownie.",
+        btn_close = "Wyłącz wszystko i zamknij menu",
+        st_off = "Cel: — (aimbot wyłączony)", st_none = "Cel: brak w zasięgu/widoku",
+        st_fmt = "Cel: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menu załadowane. RightShift ukrywa/pokazuje. Aimbot włączony, 0% pudła.",
+        n_loaded_c2 = "Menu załadowane. RightShift ukrywa/pokazuje. Aimbot włączony, 0% pudła (smugi nieprzechwycone).",
+        n_unavail_t = "Aimbot niedostępny",
+        n_unavail_c1 = "Nie znaleziono ShootEvent w tej grze. ESP i menu działają.",
+        n_unavail_c2 = "Executor nie wspiera hookmetamethod/newcclosure. ESP działa.",
+    },
+    uk = {
+        tab_aim = "Аімбот", tab_esp = "Підсвітка", tab_items = "Предмети", tab_safety = "Безпека",
+        sec_silent = "Silent Aim",
+        p_how_t = "Як це працює",
+        p_how_c = "Кулі летять у вбиваного ворога через штатний ShootEvent. Візуальні трасери теж ідуть у ціль. ForceField і невинні в'язні пропускаються.",
+        tog_aim = "Увімкнути аімбот",
+        sl_miss = "Шанс промаху",
+        p_miss_t = "Шанс промаху",
+        p_miss_c = "0% — завжди в ціль. 100% — завжди мимо: куля все одно летить у бік ворога й проходить поруч.",
+        sl_dist = "Макс. дистанція",
+        dd_target = "Режим цілі",
+        opt_nearest = "Найближчий ворог",
+        opt_crosshair = "Найближчий до прицілу",
+        tog_visible = "Лише видимі цілі",
+        dd_part = "Частина тіла",
+        opt_body = "Торс", opt_head = "Голова", opt_random = "Випадково",
+        lbl_target = "Ціль: —",
+        btn_check = "Перевірити поточну ціль",
+        nf_t = "Ціль знайдено", nf_c = "%s | %d studs | %s",
+        nn_t = "Цілі немає", nn_c = "Немає підходящого ворога в радіусі та зоні видимості.",
+        sec_esp = "Підсвітка гравців",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Лише клієнт: Highlight + ім'я, команда, дистанція та здоров'я. Без remote-подій.",
+        tog_esp = "Підсвітка гравців", tog_names = "Імена та дистанція", tog_health = "Смужка здоров'я",
+        tog_walls = "Видно крізь стіни", tog_allies = "Показувати союзників", sl_espdist = "Дистанція підсвітки",
+        sec_items = "Підбір предметів",
+        p_items_t = "Тихий підбір",
+        p_items_c = "Підбирає предмети з карти без телепорту. Працює з гіверами, інструментами та зброєю, якщо гра дозволяє.",
+        dd_item = "Предмет для підбору", btn_take = "Взяти предмет",
+        sec_auto = "Автопідбір",
+        tog_auto_sel = "Автопідбір вибраного предмета",
+        tog_auto_weapons = "Автопідбір зброї",
+        tog_auto_key = "Автопідбір ключ-карти",
+        tog_auto_pistol = "Автопідбір пістолета (M9)",
+        tog_auto_taser = "Автопідбір тазера й наручників",
+        tog_auto_melee = "Автопідбір ближнього бою",
+        tog_auto_shield = "Автопідбір щита",
+        tog_auto_c4 = "Автопідбір C4",
+        ni_missing_t = "Предмет не знайдено", ni_missing_c = "Зараз цього предмета немає на карті.",
+        ni_requested_t = "Запит надіслано", ni_requested_c = "Предмет знайдено: %s. Запит на підбір надіслано.",
+        ni_got_t = "Предмет взято", ni_got_c = "Підібрано: %s",
+        ni_failed_t = "Не вдалося підібрати", ni_failed_c = "Сервер не видав предмет (далеко або не можна).",
+        ni_have_t = "Предмет уже є", ni_have_c = "У тебе вже є: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Револьвер", it_m9 = "M9 (пістолет)",
+        it_shield = "Щит", it_keycard = "Ключ-карта", it_taser = "Тазер",
+        it_handcuffs = "Наручники", it_knife = "Ніж", it_hammer = "Молоток", it_c4 = "C4",
+        p_save_t = "Збереження налаштувань",
+        p_save_c = "Налаштування зберігаються в NexusHub/PrisonLife.rfld і відновлюються після перезапуску.",
+        p_lang_t = "Мова", p_lang_c = "Мова акаунта: %s (%s).",
+        sec_safety = "Правила безпеки",
+        p_safe_t = "Що скрипт НЕ робить",
+        p_safe_c = "Жодних RequestTeamChange, ArrestPlayer, meleeEvent та інших honeypot-remote. Лише ShootEvent і remote підбору предметів.",
+        p_ban_t = "Як знизити ризик бану",
+        p_ban_c = "Тримай шанс промаху 20–40% і не залишай аімбот увімкненим постійно.",
+        btn_panic = "Паніка: вимкнути аімбот", np_t = "Аімбот вимкнено", np_c = "Підсвітка залишилася.",
+        btn_reset = "Скинути застряглу зброю", nr_t = "Зброю скинуто", nr_c = "Прапорець стрільби скинуто. Переекіпіруй зброю.",
+        btn_close = "Вимкнути все й закрити меню",
+        st_off = "Ціль: — (аімбот вимкнено)", st_none = "Ціль: немає в радіусі/видимості",
+        st_fmt = "Ціль: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Меню завантажено. RightShift ховає/показує. Аімбот увімкнено, промах 0%.",
+        n_loaded_c2 = "Меню завантажено. RightShift ховає/показує. Аімбот увімкнено, промах 0% (трасери не перехоплено).",
+        n_unavail_t = "Аімбот недоступний",
+        n_unavail_c1 = "ShootEvent не знайдено в цій грі. ESP і меню працюють.",
+        n_unavail_c2 = "Executor не підтримує hookmetamethod/newcclosure. ESP працює.",
+    },
+    nl = {
+        tab_aim = "Aimbot", tab_esp = "ESP", tab_items = "Items", tab_safety = "Veiligheid",
+        sec_silent = "Silent Aim",
+        p_how_t = "Hoe het werkt",
+        p_how_c = "Kogels vliegen via ShootEvent naar een doodbare vijand. Visuele sporen volgen het doel. ForceField en onschuldige gevangenen worden overgeslagen.",
+        tog_aim = "Aimbot inschakelen",
+        sl_miss = "Miskans",
+        p_miss_t = "Miskans",
+        p_miss_c = "0% — raakt altijd. 100% — mist altijd: de kogel vliegt nog steeds naar de vijand en gaat er langs.",
+        sl_dist = "Max. afstand",
+        dd_target = "Doelmodus",
+        opt_nearest = "Dichtstbijzijnde vijand",
+        opt_crosshair = "Dichtst bij kruis",
+        tog_visible = "Alleen zichtbare doelen",
+        dd_part = "Lichaamsdeel",
+        opt_body = "Lichaam", opt_head = "Hoofd", opt_random = "Willekeurig",
+        lbl_target = "Doel: —",
+        btn_check = "Huidig doel controleren",
+        nf_t = "Doel gevonden", nf_c = "%s | %d studs | %s",
+        nn_t = "Geen doel", nn_c = "Geen geschikte vijand binnen bereik en zichtlijn.",
+        sec_esp = "Speler-ESP",
+        p_esp_t = "ESP / Highlight",
+        p_esp_c = "Alleen client: Highlight + naam, team, afstand en health. Geen remote-events.",
+        tog_esp = "Speler-ESP", tog_names = "Namen en afstand", tog_health = "Healthbalk",
+        tog_walls = "Zichtbaar door muren", tog_allies = "Bondgenoten tonen", sl_espdist = "ESP-afstand",
+        sec_items = "Items oppakken",
+        p_items_t = "Stil oppakken",
+        p_items_c = "Pakt items van de kaart zonder te teleporteren. Werkt met givers, tools en wapens als het spel het toestaat.",
+        dd_item = "Item om te pakken", btn_take = "Item pakken",
+        sec_auto = "Auto oppakken",
+        tog_auto_sel = "Geselecteerd item automatisch pakken",
+        tog_auto_weapons = "Wapens automatisch pakken",
+        tog_auto_key = "Keycard automatisch pakken",
+        tog_auto_pistol = "Pistool (M9) automatisch pakken",
+        tog_auto_taser = "Taser en handboeien automatisch pakken",
+        tog_auto_melee = "Melee automatisch pakken",
+        tog_auto_shield = "Schild automatisch pakken",
+        tog_auto_c4 = "C4 automatisch pakken",
+        ni_missing_t = "Item niet gevonden", ni_missing_c = "Dit item is nu niet op de kaart.",
+        ni_requested_t = "Oppakken verzonden", ni_requested_c = "Item gevonden: %s. Verzoek verzonden.",
+        ni_got_t = "Item gepakt", ni_got_c = "Opgepakt: %s",
+        ni_failed_t = "Oppakken mislukt", ni_failed_c = "Server gaf het item niet (te ver of niet toegestaan).",
+        ni_have_t = "Item al in bezit", ni_have_c = "Je hebt al: %s",
+        it_mp5 = "MP5", it_remington = "Remington 870", it_ak = "AK-47", it_m4 = "M4A1",
+        it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistool)",
+        it_shield = "Schild", it_keycard = "Keycard", it_taser = "Taser",
+        it_handcuffs = "Handboeien", it_knife = "Mes", it_hammer = "Hamer", it_c4 = "C4",
+        p_save_t = "Instellingen opslaan",
+        p_save_c = "Instellingen worden opgeslagen in NexusHub/PrisonLife.rfld en hersteld na herstart.",
+        p_lang_t = "Taal", p_lang_c = "Accounttaal: %s (%s).",
+        sec_safety = "Veiligheidsregels",
+        p_safe_t = "Wat het script NIET doet",
+        p_safe_c = "Geen RequestTeamChange, ArrestPlayer, meleeEvent of andere honeypot-remotes. Alleen ShootEvent en item-remotes.",
+        p_ban_t = "Banrisico verlagen",
+        p_ban_c = "Houd miskans op 20–40% en laat aimbot niet altijd aan staan.",
+        btn_panic = "Paniek: aimbot uit", np_t = "Aimbot uit", np_c = "ESP blijft aan.",
+        btn_reset = "Vastgelopen wapen resetten", nr_t = "Wapen gereset", nr_c = "Schietvlag gewist. Heruitrust je wapen.",
+        btn_close = "Alles uit en menu sluiten",
+        st_off = "Doel: — (aimbot uit)", st_none = "Doel: geen binnen bereik/zicht",
+        st_fmt = "Doel: %s | %d studs | %s",
+        n_loaded_t = "Nexus Hub",
+        n_loaded_c1 = "Menu geladen. RightShift verbergt/toont. Aimbot aan, 0% mis.",
+        n_loaded_c2 = "Menu geladen. RightShift verbergt/toont. Aimbot aan, 0% mis (sporen niet onderschept).",
+        n_unavail_t = "Aimbot niet beschikbaar",
+        n_unavail_c1 = "ShootEvent niet gevonden in dit spel. ESP en menu werken.",
+        n_unavail_c2 = "Executor ondersteunt hookmetamethod/newcclosure niet. ESP werkt.",
+    },
+}
+
+local LANG_NAMES = {
+    en = "English", ru = "Русский", es = "Español", pt = "Português", fr = "Français",
+    de = "Deutsch", it = "Italiano", tr = "Türkçe", ar = "العربية", hi = "हिन्दी",
+    id = "Bahasa Indonesia", vi = "Tiếng Việt", th = "ไทย", ja = "日本語", ko = "한국어",
+    zh = "中文（简体）", zh_tw = "中文（繁體）", pl = "Polski", uk = "Українська", nl = "Nederlands",
+}
+
+local CURRENT_LANG = "en"
+local CURRENT_LOCALE = "en-us"
+
+local function detectLanguage()
+    local locale = ""
+    local ok, id = pcall(function()
+        return LocalPlayer.LocaleId
+    end)
+    if ok and type(id) == "string" and #id > 0 then
+        locale = id
+    else
+        local ok2, id2 = pcall(function()
+            return game:GetService("LocalizationService").RobloxLocaleId
+        end)
+        if ok2 and type(id2) == "string" then
+            locale = id2
+        end
+    end
+    locale = string.lower(locale)
+    CURRENT_LOCALE = locale
+    local code = string.match(locale, "^(%a+)") or "en"
+    if code == "zh" then
+        if string.find(locale, "tw", 1, true) or string.find(locale, "hk", 1, true) or string.find(locale, "hant", 1, true) then
+            return "zh_tw"
+        end
+        return "zh"
+    end
+    if code == "pt" then
+        return "pt"
+    end
+    if Locales[code] then
+        return code
+    end
+    return "en"
 end
+
+local function L(key, ...)
+    local pack = Locales[CURRENT_LANG]
+    local text = (pack and pack[key]) or Locales.en[key] or key
+    if select("#", ...) > 0 then
+        local ok, formatted = pcall(string.format, text, ...)
+        if ok then
+            return formatted
+        end
+    end
+    return text
+end
+
+CURRENT_LANG = detectLanguage()
+
 
 local G = (type(getgenv) == "function" and getgenv()) or _G
 
@@ -67,8 +1466,8 @@ resetStuckGunState()
 
 local State = {
     Aimbot = true,
-    MissChance = 0, -- 0 = always hit, 100 = always miss
-    MissMode = "near", -- "near" = next to target, "aimed" = where you aimed
+    MissChance = 0, -- 0 = always hit, 100 = always miss (near miss past target)
+    TargetMode = "nearest", -- "nearest" = closest enemy to player, "crosshair" = closest to aim
     MaxDistance = 5000,
     VisibleOnly = false,
     HitPart = "Body",
@@ -82,13 +1481,22 @@ local State = {
     ESPWalls = true,
     ESPAllies = true,
     ESPDistance = 1000,
+
+    SelectedItem = "MP5",
+    AutoSelected = false,
+    AutoWeapons = false,
+    AutoKeycard = false,
+    AutoPistol = false,
+    AutoTaser = false,
+    AutoMelee = false,
+    AutoShield = false,
+    AutoC4 = false,
 }
 
-local GunRemotes = ReplicatedStorage:WaitForChild("GunRemotes", 15)
-local ShootEvent = GunRemotes and GunRemotes:WaitForChild("ShootEvent", 15)
+local GunRemotes = ReplicatedStorage:FindFirstChild("GunRemotes") or ReplicatedStorage:WaitForChild("GunRemotes", 5)
+local ShootEvent = GunRemotes and (GunRemotes:FindFirstChild("ShootEvent") or GunRemotes:WaitForChild("ShootEvent", 5))
 if not ShootEvent then
-    warn("[Nexus Hub] ShootEvent not found — the game may have updated.")
-    return
+    warn("[Nexus Hub] ShootEvent not found — aimbot disabled, ESP and UI still work.")
 end
 
 local GunTracersModule = nil
@@ -120,6 +1528,14 @@ local function getMyCharacter()
     return char, hum, hrp
 end
 
+local function hasCrimeFlag(char)
+    return char:GetAttribute("Hostile") == true
+        or char:GetAttribute("Trespassing") == true
+        or char:GetAttribute("EnteredArmory") == true
+        or char:GetAttribute("EquippedHostileTool") == true
+        or char:GetAttribute("PunchedSomeone") == true
+end
+
 local function isEnemy(player)
     if player == LocalPlayer then
         return false
@@ -145,16 +1561,11 @@ local function isEnemy(player)
         return false
     end
 
-    -- Prison Life crime flags: a Guard may target an Inmate who is Hostile,
-    -- Trespassing (outside allowed areas / police office), EnteredArmory,
-    -- EquippedHostileTool or PunchedSomeone. Innocent inmates are skipped.
-    if myTeam and myTeam.Name == "Guards" and team.Name == "Inmates" then
-        local hostile = char:GetAttribute("Hostile") == true
-            or char:GetAttribute("Trespassing") == true
-            or char:GetAttribute("EnteredArmory") == true
-            or char:GetAttribute("EquippedHostileTool") == true
-            or char:GetAttribute("PunchedSomeone") == true
-        if not hostile then
+    -- Innocent Inmates cannot be damaged by Guards or Criminals. Only target
+    -- Inmates with a Prison Life crime flag (Hostile, Trespassing, EnteredArmory,
+    -- EquippedHostileTool, PunchedSomeone).
+    if myTeam and team.Name == "Inmates" and (myTeam.Name == "Guards" or myTeam.Name == "Criminals") then
+        if not hasCrimeFlag(char) then
             return false
         end
     end
@@ -202,6 +1613,38 @@ local function getTargetPart(char, mode)
     return parts[math.random(1, #parts)]
 end
 
+local function getAimRay()
+    local cam = Workspace.CurrentCamera
+    if not cam then
+        return nil, nil
+    end
+
+    local viewport = cam.ViewportSize
+    local x, y
+    if IS_MOBILE or UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+        x = viewport.X * 0.5
+        y = viewport.Y * 0.5
+    else
+        local mouse = UserInputService:GetMouseLocation()
+        x = mouse.X
+        y = mouse.Y
+    end
+
+    local ray = cam:ViewportPointToRay(x, y)
+    return ray.Origin, ray.Direction
+end
+
+local function distanceToRay(pos, origin, dir)
+    local vx, vy, vz = pos.X - origin.X, pos.Y - origin.Y, pos.Z - origin.Z
+    local proj = vx * dir.X + vy * dir.Y + vz * dir.Z
+    if proj < 0 then
+        proj = 0
+    end
+    local cx, cy, cz = origin.X + dir.X * proj, origin.Y + dir.Y * proj, origin.Z + dir.Z * proj
+    local dx, dy, dz = pos.X - cx, pos.Y - cy, pos.Z - cz
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
 local function findNearestEnemy()
     local myChar, _, myHRP = getMyCharacter()
     if not myChar then
@@ -210,8 +1653,17 @@ local function findNearestEnemy()
 
     local myPos = myHRP.Position
     local myHead = myChar:FindFirstChild("Head") or myHRP
+    local crosshair = State.TargetMode == "crosshair"
+    local aimOrigin, aimDir
+    if crosshair then
+        aimOrigin, aimDir = getAimRay()
+        if not aimOrigin or not aimDir then
+            crosshair = false
+        end
+    end
+
     local best = nil
-    local bestDist = math.huge
+    local bestScore = math.huge
 
     for _, player in ipairs(Players:GetPlayers()) do
         if isEnemy(player) then
@@ -219,7 +1671,7 @@ local function findNearestEnemy()
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
             if hrp then
                 local dist = (hrp.Position - myPos).Magnitude
-                if dist <= State.MaxDistance and dist < bestDist then
+                if dist <= State.MaxDistance then
                     local part = getTargetPart(char, State.HitPart)
                     if part then
                         local visible = true
@@ -227,14 +1679,22 @@ local function findNearestEnemy()
                             visible = hasLineOfSight(myChar, char, myHead.Position, part.Position)
                         end
                         if visible then
-                            best = {
-                                player = player,
-                                char = char,
-                                humanoid = char:FindFirstChildOfClass("Humanoid"),
-                                part = part,
-                                distance = dist,
-                            }
-                            bestDist = dist
+                            local score
+                            if crosshair then
+                                score = distanceToRay(part.Position, aimOrigin, aimDir) + dist * 0.0001
+                            else
+                                score = dist
+                            end
+                            if score < bestScore then
+                                best = {
+                                    player = player,
+                                    char = char,
+                                    humanoid = char:FindFirstChildOfClass("Humanoid"),
+                                    part = part,
+                                    distance = dist,
+                                }
+                                bestScore = score
+                            end
                         end
                     end
                 end
@@ -254,10 +1714,6 @@ end
 -- calls, which aborts shoot() in GunController and leaves Local_IsShooting
 -- stuck at true forever. So only pure math and properties are used here.
 local function makeMissShot(origin, targetPart, missMode, originalShot)
-    if missMode == "aimed" then
-        return originalShot
-    end
-
     local targetPos = targetPart.Position
     local tx, ty, tz = targetPos.X, targetPos.Y, targetPos.Z
     local ox, oy, oz = origin.X, origin.Y, origin.Z
@@ -337,17 +1793,8 @@ local function buildPendingShot(state, muzzlePos, originalLookAt)
             targetPos = targetPos,
             shotPos = targetPos,
         }
-    elseif state.MissMode == "aimed" then
-        pending = {
-            created = os.clock(),
-            hit = false,
-            original = true,
-            target = target,
-            targetPos = targetPos,
-            shotPos = originalLookAt,
-        }
     else
-        local missShot = makeMissShot(muzzlePos, part, state.MissMode, nil)
+        local missShot = makeMissShot(muzzlePos, part, "near", nil)
         local missPos = (type(missShot) == "table" and missShot[2]) or targetPos
         pending = {
             created = os.clock(),
@@ -364,6 +1811,13 @@ local function buildPendingShot(state, muzzlePos, originalLookAt)
 end
 
 local function computeVisualAim(state, muzzlePos, originalLookAt)
+    if state.TargetMode == "crosshair" then
+        local ok, fresh = pcall(findNearestEnemy)
+        if ok and fresh then
+            state.Target = fresh
+        end
+    end
+
     local pending = getPendingShot(state)
     if not pending then
         pending = buildPendingShot(state, muzzlePos, originalLookAt)
@@ -437,7 +1891,7 @@ local function redirectItems(items, state)
             if isHit then
                 newItems[i] = { shot[1], targetPos, part }
             else
-                newItems[i] = makeMissShot(shot[1], part, state.MissMode, shot)
+                newItems[i] = makeMissShot(shot[1], part, "near", shot)
             end
         else
             newItems[i] = shot
@@ -448,6 +1902,10 @@ local function redirectItems(items, state)
 end
 
 local function installAimHook()
+    if not ShootEvent then
+        return false, "ShootEvent not found in this game"
+    end
+
     -- Reuse only the fixed hook (__PLSafeAimHook2).
     -- The old __PLSafeAimHook stays in the chain with Aimbot=false and simply
     -- passes the call through.
@@ -849,6 +2307,307 @@ end
 -- Rayfield menu
 -- ============================================================
 
+local ITEM_DEFS = {
+    { id = "MP5", key = "it_mp5", group = "weapons" },
+    { id = "Remington 870", key = "it_remington", group = "weapons" },
+    { id = "AK-47", key = "it_ak", group = "weapons" },
+    { id = "M4A1", key = "it_m4", group = "weapons" },
+    { id = "FAL", key = "it_fal", group = "weapons" },
+    { id = "M700", key = "it_m700", group = "weapons" },
+    { id = "Revolver", key = "it_revolver", group = "weapons" },
+    { id = "M9", key = "it_m9", group = "pistol" },
+    { id = "Riot Shield", key = "it_shield", group = "shield" },
+    { id = "Key card", key = "it_keycard", group = "key" },
+    { id = "Taser", key = "it_taser", group = "taser" },
+    { id = "Handcuffs", key = "it_handcuffs", group = "taser" },
+    { id = "Crude Knife", key = "it_knife", group = "melee" },
+    { id = "Hammer", key = "it_hammer", group = "melee" },
+    { id = "C4 Explosive", key = "it_c4", group = "c4" },
+}
+
+local function optionMatches(value, key)
+    if value == key or value == L(key) then
+        return true
+    end
+    for _, pack in pairs(Locales) do
+        if pack[key] == value then
+            return true
+        end
+    end
+    return false
+end
+
+local function getItemDefById(id)
+    for _, def in ipairs(ITEM_DEFS) do
+        if def.id == id then
+            return def
+        end
+    end
+    return nil
+end
+
+local function findItemDefByLabel(label)
+    for _, def in ipairs(ITEM_DEFS) do
+        if label == def.id or label == L(def.key) then
+            return def
+        end
+    end
+    for _, pack in pairs(Locales) do
+        for _, def in ipairs(ITEM_DEFS) do
+            if pack[def.key] == label then
+                return def
+            end
+        end
+    end
+    return nil
+end
+
+local Remotes = ReplicatedStorage:FindFirstChild("Remotes")
+local InteractWithItem = Remotes and Remotes:FindFirstChild("InteractWithItem")
+local GiverPressed = Remotes and Remotes:FindFirstChild("GiverPressed")
+
+local function getLocalInventory()
+    local inv = {}
+    local char = LocalPlayer.Character
+    if char then
+        for _, c in ipairs(char:GetChildren()) do
+            if c:IsA("Tool") then
+                inv[c.Name] = c
+            end
+        end
+    end
+    local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if bp then
+        for _, c in ipairs(bp:GetChildren()) do
+            if c:IsA("Tool") then
+                inv[c.Name] = c
+            end
+        end
+    end
+    return inv
+end
+
+local function hasItem(itemName)
+    local inv = getLocalInventory()
+    if inv[itemName] then
+        return true
+    end
+    if itemName == "C4 Explosive" and inv["C4"] then
+        return true
+    end
+    return false
+end
+
+local function findMapItem(itemName)
+    for _, tag in ipairs({ "TouchGiver", "Giver" }) do
+        local tagged = CollectionService:GetTagged(tag)
+        for _, inst in ipairs(tagged) do
+            if inst:GetAttribute("ToolName") == itemName then
+                return {
+                    kind = "giver",
+                    object = inst,
+                    part = inst:FindFirstChildWhichIsA("BasePart", true),
+                    tag = tag,
+                }
+            end
+        end
+    end
+
+    local root = Workspace:FindFirstChild("Prison_ITEMS")
+    if root then
+        for _, folderName in ipairs({ "giver", "single" }) do
+            local folder = root:FindFirstChild(folderName)
+            if folder then
+                for _, model in ipairs(folder:GetChildren()) do
+                    if model.Name == itemName then
+                        local part = model:FindFirstChild("ITEMPICKUP") or model:FindFirstChildWhichIsA("BasePart", true)
+                        if part then
+                            return {
+                                kind = "item",
+                                object = model,
+                                part = part,
+                            }
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    for _, child in ipairs(Workspace:GetChildren()) do
+        if child:IsA("Tool") and child.Name == itemName and not Players:GetPlayerFromCharacter(child.Parent) then
+            local handle = child:FindFirstChild("Handle") or child:FindFirstChildWhichIsA("BasePart", true)
+            if handle then
+                return {
+                    kind = "tool",
+                    object = child,
+                    part = handle,
+                }
+            end
+        end
+    end
+
+    return nil
+end
+
+local function tryPickupItem(itemName)
+    local found = findMapItem(itemName)
+    if not found then
+        return false, "not_found"
+    end
+
+    if found.kind == "giver" then
+        if GiverPressed and GiverPressed:IsA("RemoteEvent") then
+            local ok, err = pcall(function()
+                GiverPressed:FireServer(found.object)
+            end)
+            return ok, ok and "sent" or tostring(err)
+        end
+        return false, "no_giver_remote"
+    end
+
+    if found.kind == "item" then
+        if InteractWithItem and InteractWithItem:IsA("RemoteFunction") then
+            local ok, res = pcall(function()
+                return InteractWithItem:InvokeServer(found.part)
+            end)
+            return ok, ok and res or tostring(res)
+        end
+        return false, "no_interact_remote"
+    end
+
+    if found.kind == "tool" then
+        if InteractWithItem and InteractWithItem:IsA("RemoteFunction") then
+            local ok, res = pcall(function()
+                return InteractWithItem:InvokeServer(found.part)
+            end)
+            if ok and res then
+                return true, res
+            end
+        end
+        if GiverPressed and GiverPressed:IsA("RemoteEvent") then
+            local ok, err = pcall(function()
+                GiverPressed:FireServer(found.object)
+            end)
+            return ok, ok and "sent" or tostring(err)
+        end
+    end
+
+    return false, "no_remote"
+end
+
+local function itemDisplayName(itemId)
+    local def = getItemDefById(itemId)
+    return def and L(def.key) or tostring(itemId)
+end
+
+local function notifyItem(titleKey, contentKey, ...)
+    Rayfield:Notify({
+        Title = L(titleKey),
+        Content = L(contentKey, ...),
+        Duration = 5,
+        Image = 4483362458,
+    })
+end
+
+local function takeSelectedItem(showNotify)
+    local itemId = State.SelectedItem
+    if not itemId then
+        return
+    end
+
+    if hasItem(itemId) then
+        if showNotify then
+            notifyItem("ni_have_t", "ni_have_c", itemDisplayName(itemId))
+        end
+        return
+    end
+
+    local found = findMapItem(itemId)
+    if not found then
+        if showNotify then
+            notifyItem("ni_missing_t", "ni_missing_c")
+        end
+        return
+    end
+
+    local ok = tryPickupItem(itemId)
+    if showNotify then
+        task.spawn(function()
+            task.wait(0.6)
+            if hasItem(itemId) then
+                notifyItem("ni_got_t", "ni_got_c", itemDisplayName(itemId))
+            elseif ok then
+                notifyItem("ni_requested_t", "ni_requested_c", itemDisplayName(itemId))
+            else
+                notifyItem("ni_failed_t", "ni_failed_c")
+            end
+        end)
+    end
+end
+
+local function getAutoPickupNames()
+    local names = {}
+    local seen = {}
+    local function add(name)
+        if name and not seen[name] then
+            seen[name] = true
+            table.insert(names, name)
+        end
+    end
+
+    if State.AutoSelected then
+        add(State.SelectedItem)
+    end
+
+    for _, def in ipairs(ITEM_DEFS) do
+        local enabled = (def.group == "weapons" and State.AutoWeapons)
+            or (def.group == "key" and State.AutoKeycard)
+            or (def.group == "pistol" and State.AutoPistol)
+            or (def.group == "taser" and State.AutoTaser)
+            or (def.group == "melee" and State.AutoMelee)
+            or (def.group == "shield" and State.AutoShield)
+            or (def.group == "c4" and State.AutoC4)
+        if enabled then
+            add(def.id)
+        end
+    end
+
+    return names
+end
+
+local autoPickupAccum = 0
+local autoPickupLast = {}
+
+local function updateAutoPickup(dt)
+    local anyEnabled = State.AutoSelected or State.AutoWeapons or State.AutoKeycard or State.AutoPistol
+        or State.AutoTaser or State.AutoMelee or State.AutoShield or State.AutoC4
+    if not anyEnabled then
+        autoPickupAccum = 0
+        return
+    end
+
+    autoPickupAccum = autoPickupAccum + dt
+    local interval = IS_MOBILE and 1.2 or 0.7
+    if autoPickupAccum < interval then
+        return
+    end
+    autoPickupAccum = 0
+
+    local now = os.clock()
+    local inv = getLocalInventory()
+    for _, itemId in ipairs(getAutoPickupNames()) do
+        if not inv[itemId] and (autoPickupLast[itemId] or 0) + 2 <= now then
+            if findMapItem(itemId) then
+                autoPickupLast[itemId] = now
+                task.spawn(function()
+                    tryPickupItem(itemId)
+                end)
+            end
+        end
+    end
+end
+
 local Window = Rayfield:CreateWindow({
     Name = "Nexus Hub",
     LoadingTitle = "Nexus Hub",
@@ -859,9 +2618,9 @@ local Window = Rayfield:CreateWindow({
     ShowText = "Menu",
     DisableRayfieldPrompts = true,
     ConfigurationSaving = {
-        Enabled = false,
+        Enabled = true,
         FolderName = "NexusHub",
-        FileName = "NexusHub",
+        FileName = "PrisonLife",
     },
     Discord = {
         Enabled = false,
@@ -871,26 +2630,22 @@ local Window = Rayfield:CreateWindow({
     KeySystem = false,
 })
 
-local aimTab = Window:CreateTab("Aimbot")
-local espTab = Window:CreateTab("ESP")
-local infoTab = Window:CreateTab("Safety")
+local aimTab = Window:CreateTab(L("tab_aim"))
+local espTab = Window:CreateTab(L("tab_esp"))
+local itemsTab = Window:CreateTab(L("tab_items"))
+local infoTab = Window:CreateTab(L("tab_safety"))
 
 local aimStatusLabel = nil
 
-aimTab:CreateSection("Silent Aim")
+aimTab:CreateSection(L("sec_silent"))
 aimTab:CreateParagraph({
-    Title = "How it works",
-    Content = "Bullets are redirected to the nearest killable enemy through the normal ShootEvent. Camera and crosshair do not move. Visual tracers also fly to the target instead of the crosshair. Default range is 5000 studs (whole map); walls are ignored. Enemies with a ForceField are skipped. As a Guard, targets Criminals and Inmates marked Hostile, Trespassing, EnteredArmory, EquippedHostileTool or PunchedSomeone; innocent inmates are skipped.",
-})
-
-aimTab:CreateParagraph({
-    Title = "Prison Life target rules",
-    Content = "Guards target Criminals and Inmates marked Hostile, Trespassing (illegal area or police office), EnteredArmory, EquippedHostileTool or PunchedSomeone. Dead players and players with a ForceField are always ignored.",
+    Title = L("p_how_t"),
+    Content = L("p_how_c"),
 })
 
 local aimToggle
 aimToggle = aimTab:CreateToggle({
-    Name = "Enable aimbot",
+    Name = L("tog_aim"),
     CurrentValue = true,
     Flag = "AimEnabled",
     Callback = function(value)
@@ -899,7 +2654,7 @@ aimToggle = aimTab:CreateToggle({
 })
 
 aimTab:CreateSlider({
-    Name = "Miss chance",
+    Name = L("sl_miss"),
     Range = { 0, 100 },
     Increment = 5,
     Suffix = "%",
@@ -911,23 +2666,12 @@ aimTab:CreateSlider({
 })
 
 aimTab:CreateParagraph({
-    Title = "Miss chance",
-    Content = "0% — the bullet always goes to the target. 100% — always miss: the bullet still flies toward the target and passes just beside/past him. At 100% the aimbot intentionally misses.",
-})
-
-aimTab:CreateDropdown({
-    Name = "Miss type",
-    Options = { "Near miss (past target)", "At crosshair" },
-    CurrentOption = { "Near miss (past target)" },
-    Flag = "AimMissMode",
-    Callback = function(option)
-        local value = type(option) == "table" and option[1] or option
-        State.MissMode = (value == "At crosshair") and "aimed" or "near"
-    end,
+    Title = L("p_miss_t"),
+    Content = L("p_miss_c"),
 })
 
 aimTab:CreateSlider({
-    Name = "Max distance",
+    Name = L("sl_dist"),
     Range = { 50, 5000 },
     Increment = 50,
     Suffix = "studs",
@@ -938,8 +2682,19 @@ aimTab:CreateSlider({
     end,
 })
 
+aimTab:CreateDropdown({
+    Name = L("dd_target"),
+    Options = { L("opt_nearest"), L("opt_crosshair") },
+    CurrentOption = { L("opt_nearest") },
+    Flag = "AimTargetMode",
+    Callback = function(option)
+        local value = type(option) == "table" and option[1] or option
+        State.TargetMode = optionMatches(value, "opt_crosshair") and "crosshair" or "nearest"
+    end,
+})
+
 aimTab:CreateToggle({
-    Name = "Visible targets only",
+    Name = L("tog_visible"),
     CurrentValue = false,
     Flag = "AimVisibleOnly",
     Callback = function(value)
@@ -948,33 +2703,39 @@ aimTab:CreateToggle({
 })
 
 aimTab:CreateDropdown({
-    Name = "Hit part",
-    Options = { "Body", "Head", "Random" },
-    CurrentOption = { "Body" },
+    Name = L("dd_part"),
+    Options = { L("opt_body"), L("opt_head"), L("opt_random") },
+    CurrentOption = { L("opt_body") },
     Flag = "AimHitPart",
     Callback = function(option)
         local value = type(option) == "table" and option[1] or option
-        State.HitPart = value or "Body"
+        if optionMatches(value, "opt_head") then
+            State.HitPart = "Head"
+        elseif optionMatches(value, "opt_random") then
+            State.HitPart = "Random"
+        else
+            State.HitPart = "Body"
+        end
     end,
 })
 
-aimStatusLabel = aimTab:CreateLabel("Target: —")
+aimStatusLabel = aimTab:CreateLabel(L("lbl_target"))
 
 aimTab:CreateButton({
-    Name = "Check nearest target",
+    Name = L("btn_check"),
     Callback = function()
         local target = findNearestEnemy()
         if target then
             Rayfield:Notify({
-                Title = "Target found",
-                Content = string.format("%s | %d studs | %s", target.player.Name, math.floor(target.distance + 0.5), State.HitPart),
+                Title = L("nf_t"),
+                Content = L("nf_c", target.player.Name, math.floor(target.distance + 0.5), State.HitPart),
                 Duration = 5,
                 Image = 4483362458,
             })
         else
             Rayfield:Notify({
-                Title = "No target",
-                Content = "No suitable enemy in range and line of sight.",
+                Title = L("nn_t"),
+                Content = L("nn_c"),
                 Duration = 5,
                 Image = 4483362458,
             })
@@ -982,14 +2743,14 @@ aimTab:CreateButton({
     end,
 })
 
-espTab:CreateSection("Player ESP")
+espTab:CreateSection(L("sec_esp"))
 espTab:CreateParagraph({
-    Title = "ESP / Highlight",
-    Content = "Fully client-side highlighting: Highlight + name, team, distance and health. Sends no remote events.",
+    Title = L("p_esp_t"),
+    Content = L("p_esp_c"),
 })
 
 espTab:CreateToggle({
-    Name = "Player ESP",
+    Name = L("tog_esp"),
     CurrentValue = true,
     Flag = "EspEnabled",
     Callback = function(value)
@@ -998,7 +2759,7 @@ espTab:CreateToggle({
 })
 
 espTab:CreateToggle({
-    Name = "Names and distance",
+    Name = L("tog_names"),
     CurrentValue = true,
     Flag = "EspTags",
     Callback = function(value)
@@ -1007,7 +2768,7 @@ espTab:CreateToggle({
 })
 
 espTab:CreateToggle({
-    Name = "Health bar",
+    Name = L("tog_health"),
     CurrentValue = true,
     Flag = "EspHealth",
     Callback = function(value)
@@ -1016,7 +2777,7 @@ espTab:CreateToggle({
 })
 
 espTab:CreateToggle({
-    Name = "Visible through walls",
+    Name = L("tog_walls"),
     CurrentValue = true,
     Flag = "EspWalls",
     Callback = function(value)
@@ -1025,7 +2786,7 @@ espTab:CreateToggle({
 })
 
 espTab:CreateToggle({
-    Name = "Show allies",
+    Name = L("tog_allies"),
     CurrentValue = true,
     Flag = "EspAllies",
     Callback = function(value)
@@ -1034,7 +2795,7 @@ espTab:CreateToggle({
 })
 
 espTab:CreateSlider({
-    Name = "ESP distance",
+    Name = L("sl_espdist"),
     Range = { 50, 1500 },
     Increment = 50,
     Suffix = "studs",
@@ -1045,26 +2806,137 @@ espTab:CreateSlider({
     end,
 })
 
-infoTab:CreateParagraph({
-    Title = "Performance",
-    Content = IS_MOBILE
-        and "Mobile mode: Rayfield supports touch, and the Show Menu button at the top opens the menu. ESP updates 4 times/sec, target selection ~12 times/sec, and properties change only when values change to reduce load on the phone."
-        or "PC mode: open the menu with RightShift; ESP updates ~8 times/sec. On mobile, intervals automatically become slower and a Show Menu button appears at the top.",
+local itemOptions = {}
+for _, def in ipairs(ITEM_DEFS) do
+    table.insert(itemOptions, L(def.key))
+end
+
+itemsTab:CreateSection(L("sec_items"))
+itemsTab:CreateParagraph({
+    Title = L("p_items_t"),
+    Content = L("p_items_c"),
 })
 
-infoTab:CreateSection("Safety rules")
-infoTab:CreateParagraph({
-    Title = "What the script does NOT do",
-    Content = "Does not call RequestTeamChange, ArrestPlayer, meleeEvent or other honeypot remotes. Does not change your team, teleport, spam shots or touch other players' items.",
+itemsTab:CreateDropdown({
+    Name = L("dd_item"),
+    Options = itemOptions,
+    CurrentOption = { L("it_mp5") },
+    Flag = "ItemSelect",
+    Callback = function(option)
+        local value = type(option) == "table" and option[1] or option
+        local def = findItemDefByLabel(value)
+        if def then
+            State.SelectedItem = def.id
+        end
+    end,
+})
+
+itemsTab:CreateButton({
+    Name = L("btn_take"),
+    Callback = function()
+        task.spawn(function()
+            takeSelectedItem(true)
+        end)
+    end,
+})
+
+itemsTab:CreateSection(L("sec_auto"))
+
+itemsTab:CreateToggle({
+    Name = L("tog_auto_sel"),
+    CurrentValue = false,
+    Flag = "ItemAutoSelected",
+    Callback = function(value)
+        State.AutoSelected = value
+    end,
+})
+
+itemsTab:CreateToggle({
+    Name = L("tog_auto_weapons"),
+    CurrentValue = false,
+    Flag = "ItemAutoWeapons",
+    Callback = function(value)
+        State.AutoWeapons = value
+    end,
+})
+
+itemsTab:CreateToggle({
+    Name = L("tog_auto_key"),
+    CurrentValue = false,
+    Flag = "ItemAutoKeycard",
+    Callback = function(value)
+        State.AutoKeycard = value
+    end,
+})
+
+itemsTab:CreateToggle({
+    Name = L("tog_auto_pistol"),
+    CurrentValue = false,
+    Flag = "ItemAutoPistol",
+    Callback = function(value)
+        State.AutoPistol = value
+    end,
+})
+
+itemsTab:CreateToggle({
+    Name = L("tog_auto_taser"),
+    CurrentValue = false,
+    Flag = "ItemAutoTaser",
+    Callback = function(value)
+        State.AutoTaser = value
+    end,
+})
+
+itemsTab:CreateToggle({
+    Name = L("tog_auto_melee"),
+    CurrentValue = false,
+    Flag = "ItemAutoMelee",
+    Callback = function(value)
+        State.AutoMelee = value
+    end,
+})
+
+itemsTab:CreateToggle({
+    Name = L("tog_auto_shield"),
+    CurrentValue = false,
+    Flag = "ItemAutoShield",
+    Callback = function(value)
+        State.AutoShield = value
+    end,
+})
+
+itemsTab:CreateToggle({
+    Name = L("tog_auto_c4"),
+    CurrentValue = false,
+    Flag = "ItemAutoC4",
+    Callback = function(value)
+        State.AutoC4 = value
+    end,
 })
 
 infoTab:CreateParagraph({
-    Title = "How to reduce ban risk",
-    Content = "Keep miss chance at 20–40%, don't use aimbot on streamers/admins and don't leave it on all the time. The script only uses the normal ShootEvent, but there is no 100% guarantee against bans.",
+    Title = L("p_save_t"),
+    Content = L("p_save_c"),
+})
+
+infoTab:CreateParagraph({
+    Title = L("p_lang_t"),
+    Content = L("p_lang_c", LANG_NAMES[CURRENT_LANG] or CURRENT_LANG, CURRENT_LOCALE),
+})
+
+infoTab:CreateSection(L("sec_safety"))
+infoTab:CreateParagraph({
+    Title = L("p_safe_t"),
+    Content = L("p_safe_c"),
+})
+
+infoTab:CreateParagraph({
+    Title = L("p_ban_t"),
+    Content = L("p_ban_c"),
 })
 
 infoTab:CreateButton({
-    Name = "Panic: disable aimbot",
+    Name = L("btn_panic"),
     Callback = function()
         State.Aimbot = false
         if aimToggle and aimToggle.Set then
@@ -1073,8 +2945,8 @@ infoTab:CreateButton({
             end)
         end
         Rayfield:Notify({
-            Title = "Aimbot disabled",
-            Content = "ESP remains enabled.",
+            Title = L("np_t"),
+            Content = L("np_c"),
             Duration = 4,
             Image = 4483362458,
         })
@@ -1082,12 +2954,12 @@ infoTab:CreateButton({
 })
 
 infoTab:CreateButton({
-    Name = "Reset stuck gun",
+    Name = L("btn_reset"),
     Callback = function()
         resetStuckGunState()
         Rayfield:Notify({
-            Title = "Gun state reset",
-            Content = "Shooting flag cleared. Re-equip your weapon (slot 1/2).",
+            Title = L("nr_t"),
+            Content = L("nr_c"),
             Duration = 4,
             Image = 4483362458,
         })
@@ -1097,13 +2969,17 @@ infoTab:CreateButton({
 local cleanup
 
 infoTab:CreateButton({
-    Name = "Disable everything and close menu",
+    Name = L("btn_close"),
     Callback = function()
         if cleanup then
             task.defer(cleanup)
         end
     end,
 })
+
+pcall(function()
+    Rayfield:LoadConfiguration()
+end)
 
 -- ============================================================
 -- Startup
@@ -1158,13 +3034,13 @@ local function updateStatus(dt)
 
     local text
     if not State.Aimbot then
-        text = "Target: — (aimbot disabled)"
+        text = L("st_off")
     else
         local target = State.Target
         if target then
-            text = string.format("Target: %s | %d studs | %s", target.player.Name, math.floor(target.distance + 0.5), State.HitPart)
+            text = L("st_fmt", target.player.Name, math.floor(target.distance + 0.5), State.HitPart)
         else
-            text = "Target: none in range/line of sight"
+            text = L("st_none")
         end
     end
 
@@ -1180,6 +3056,7 @@ espConn = RunService.Heartbeat:Connect(function(dt)
     local ok, err = pcall(function()
         updateTargetCache(dt)
         updateStatus(dt)
+        updateAutoPickup(dt)
         espAccum = espAccum + dt
         if espAccum >= ESP_INTERVAL then
             espAccum = 0
@@ -1230,17 +3107,16 @@ G.__PLSafeCleanup = cleanup
 
 if hookOk then
     Rayfield:Notify({
-        Title = "Nexus Hub",
-        Content = tracerOk
-            and "Menu loaded. RightShift hides/shows it. Aimbot enabled, 0% miss chance; visual tracers also fly to the target."
-            or "Menu loaded. RightShift hides/shows it. Aimbot enabled, 0% miss chance (visual tracers were not intercepted).",
+        Title = L("n_loaded_t"),
+        Content = tracerOk and L("n_loaded_c1") or L("n_loaded_c2"),
         Duration = 8,
         Image = 4483362458,
     })
 else
+    local reason = tostring(hookErr)
     Rayfield:Notify({
-        Title = "Aimbot unavailable",
-        Content = "Executor does not support hookmetamethod/newcclosure. ESP still works.",
+        Title = L("n_unavail_t"),
+        Content = reason == "ShootEvent not found in this game" and L("n_unavail_c1") or L("n_unavail_c2"),
         Duration = 8,
         Image = 4483362458,
     })
