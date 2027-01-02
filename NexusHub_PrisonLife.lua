@@ -27,9 +27,12 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local LocalPlayer = Players.LocalPlayer
 local IS_MOBILE = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local DEFAULT_TARGET_MODE = IS_MOBILE and "crosshair" or "nearest"
 local TARGET_INTERVAL = IS_MOBILE and 0.08 or 0.05
 local STATUS_INTERVAL = IS_MOBILE and 0.5 or 0.25
 local ESP_INTERVAL = IS_MOBILE and 0.25 or 0.12
@@ -44,6 +47,11 @@ local Locales = {
         sl_miss = "Miss chance",
         p_miss_t = "Miss chance",
         p_miss_c = "0% — always hit. 100% — always miss: the bullet still flies toward the enemy and passes beside/past him.",
+        dd_miss_weapon = "Weapon exception",
+        opt_miss_none = "No exception",
+        sl_weapon_miss = "Weapon miss chance",
+        p_miss_exc_t = "Per-weapon miss chance",
+        p_miss_exc_c = "Pick a weapon and set its own miss chance. Other weapons use the global value.",
         sl_dist = "Max distance",
         dd_target = "Target mode",
         opt_nearest = "Nearest enemy",
@@ -62,7 +70,7 @@ local Locales = {
         tog_walls = "Visible through walls", tog_allies = "Show allies", sl_espdist = "ESP distance",
         sec_items = "Item pickup",
         p_items_t = "Silent pickup",
-        p_items_c = "Takes items from the map without teleporting you. Works with map givers, dropped tools and weapons when the game allows it.",
+        p_items_c = "Takes map items silently: teleports under the giver, picks it up and returns. Only your team's items and owned gamepasses.",
         dd_item = "Item to take", btn_take = "Take item",
         sec_auto = "Auto pickup",
         tog_auto_sel = "Auto pickup selected item",
@@ -73,6 +81,7 @@ local Locales = {
         tog_auto_melee = "Auto pickup melee",
         tog_auto_shield = "Auto pickup Riot Shield",
         tog_auto_c4 = "Auto pickup C4",
+        tog_auto_food = "Auto pickup food",
         ni_missing_t = "Item not found", ni_missing_c = "This item is not on the map right now.",
         ni_requested_t = "Pickup sent", ni_requested_c = "Item found: %s. Pickup request sent.",
         ni_got_t = "Item taken", ni_got_c = "Picked up: %s",
@@ -82,6 +91,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistol)",
         it_shield = "Riot Shield", it_keycard = "Key card", it_taser = "Taser",
         it_handcuffs = "Handcuffs", it_knife = "Crude Knife", it_hammer = "Hammer", it_c4 = "C4 Explosive",
+        it_food = "Cafeteria food", it_soda = "Soda",
         p_save_t = "Settings saving",
         p_save_c = "Settings are saved to NexusHub/PrisonLife.rfld and restored after restart.",
         p_lang_t = "Language", p_lang_c = "Account language: %s (%s).",
@@ -111,6 +121,11 @@ local Locales = {
         sl_miss = "Шанс промаха",
         p_miss_t = "Шанс промаха",
         p_miss_c = "0% — всегда в цель. 100% — всегда мимо: пуля всё равно летит в сторону врага и проходит рядом/мимо него.",
+        dd_miss_weapon = "Оружие-исключение",
+        opt_miss_none = "Нет исключения",
+        sl_weapon_miss = "Личный шанс промаха",
+        p_miss_exc_t = "Личный шанс для оружия",
+        p_miss_exc_c = "Выбери оружие и задай ему личный шанс промаха. Остальные используют общее значение.",
         sl_dist = "Макс. дистанция",
         dd_target = "Режим цели",
         opt_nearest = "Ближайший враг",
@@ -129,7 +144,7 @@ local Locales = {
         tog_walls = "Видно через стены", tog_allies = "Показывать союзников", sl_espdist = "Дистанция подсветки",
         sec_items = "Подбор предметов",
         p_items_t = "Тихий подбор",
-        p_items_c = "Подбирает предметы с карты без телепорта. Работает с гейверами, выпавшими инструментами и оружием, если игра разрешает.",
+        p_items_c = "Тихо подбирает предметы с карты: уходит под гейвер, забирает предмет и возвращается. Только оружие своей команды и купленные геймпассы.",
         dd_item = "Предмет для подбора", btn_take = "Взять предмет",
         sec_auto = "Автоподбор",
         tog_auto_sel = "Автоподбор выбранного предмета",
@@ -140,6 +155,7 @@ local Locales = {
         tog_auto_melee = "Автоподбор ближнего боя",
         tog_auto_shield = "Автоподбор щита",
         tog_auto_c4 = "Автоподбор C4",
+        tog_auto_food = "Автоподбор еды",
         ni_missing_t = "Предмет не найден", ni_missing_c = "Этого предмета сейчас нет на карте.",
         ni_requested_t = "Запрос отправлен", ni_requested_c = "Предмет найден: %s. Запрос на подбор отправлен.",
         ni_got_t = "Предмет взят", ni_got_c = "Подобран: %s",
@@ -149,6 +165,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Револьвер", it_m9 = "M9 (пистолет)",
         it_shield = "Щит", it_keycard = "Ключ-карта", it_taser = "Тазер",
         it_handcuffs = "Наручники", it_knife = "Нож", it_hammer = "Молоток", it_c4 = "C4",
+        it_food = "Еда в столовке", it_soda = "Газировка",
         p_save_t = "Сохранение настроек",
         p_save_c = "Настройки сохраняются в NexusHub/PrisonLife.rfld и восстанавливаются после перезапуска.",
         p_lang_t = "Язык", p_lang_c = "Язык аккаунта: %s (%s).",
@@ -178,6 +195,11 @@ local Locales = {
         sl_miss = "Probabilidad de fallo",
         p_miss_t = "Probabilidad de fallo",
         p_miss_c = "0% — siempre acierta. 100% — siempre falla: la bala sigue yendo hacia el enemigo y pasa a su lado.",
+        dd_miss_weapon = "Arma de excepción",
+        opt_miss_none = "Sin excepción",
+        sl_weapon_miss = "Fallo del arma",
+        p_miss_exc_t = "Fallo por arma",
+        p_miss_exc_c = "Elige un arma y ponle su propio porcentaje de fallo. Las demás usan el valor global.",
         sl_dist = "Distancia máx.",
         dd_target = "Modo de objetivo",
         opt_nearest = "Enemigo más cercano",
@@ -196,7 +218,7 @@ local Locales = {
         tog_walls = "Visible a través de paredes", tog_allies = "Mostrar aliados", sl_espdist = "Distancia ESP",
         sec_items = "Recoger objetos",
         p_items_t = "Recogida silenciosa",
-        p_items_c = "Toma objetos del mapa sin teletransportarte. Funciona con givers, herramientas y armas si el juego lo permite.",
+        p_items_c = "Recoge objetos del mapa en silencio: se teletransporta bajo el giver, lo toma y vuelve. Solo objetos de tu equipo y pases comprados.",
         dd_item = "Objeto a tomar", btn_take = "Tomar objeto",
         sec_auto = "Recogida automática",
         tog_auto_sel = "Auto recoger objeto seleccionado",
@@ -207,6 +229,7 @@ local Locales = {
         tog_auto_melee = "Auto recoger cuerpo a cuerpo",
         tog_auto_shield = "Auto recoger escudo antidisturbios",
         tog_auto_c4 = "Auto recoger C4",
+        tog_auto_food = "Recoger comida automáticamente",
         ni_missing_t = "Objeto no encontrado", ni_missing_c = "Este objeto no está en el mapa ahora.",
         ni_requested_t = "Recogida enviada", ni_requested_c = "Objeto encontrado: %s. Solicitud enviada.",
         ni_got_t = "Objeto tomado", ni_got_c = "Recogido: %s",
@@ -216,6 +239,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Revólver", it_m9 = "M9 (pistola)",
         it_shield = "Escudo", it_keycard = "Tarjeta", it_taser = "Taser",
         it_handcuffs = "Esposas", it_knife = "Cuchillo", it_hammer = "Martillo", it_c4 = "C4",
+        it_food = "Comida de la cafetería", it_soda = "Refresco",
         p_save_t = "Guardar ajustes",
         p_save_c = "Los ajustes se guardan en NexusHub/PrisonLife.rfld y se restauran al reiniciar.",
         p_lang_t = "Idioma", p_lang_c = "Idioma de la cuenta: %s (%s).",
@@ -245,6 +269,11 @@ local Locales = {
         sl_miss = "Chance de erro",
         p_miss_t = "Chance de erro",
         p_miss_c = "0% — sempre acerta. 100% — sempre erra: a bala ainda vai em direção ao inimigo e passa ao lado dele.",
+        dd_miss_weapon = "Arma de exceção",
+        opt_miss_none = "Sem exceção",
+        sl_weapon_miss = "Erro da arma",
+        p_miss_exc_t = "Erro por arma",
+        p_miss_exc_c = "Escolha uma arma e defina o erro só dela. As outras usam o valor global.",
         sl_dist = "Distância máx.",
         dd_target = "Modo de alvo",
         opt_nearest = "Inimigo mais próximo",
@@ -263,7 +292,7 @@ local Locales = {
         tog_walls = "Visível através de paredes", tog_allies = "Mostrar aliados", sl_espdist = "Distância do ESP",
         sec_items = "Pegar itens",
         p_items_t = "Coleta silenciosa",
-        p_items_c = "Pega itens do mapa sem teletransportar você. Funciona com givers, ferramentas e armas quando o jogo permite.",
+        p_items_c = "Pega itens do mapa em silêncio: teleporta para baixo do giver, pega e volta. Só itens do seu time e passes comprados.",
         dd_item = "Item para pegar", btn_take = "Pegar item",
         sec_auto = "Coleta automática",
         tog_auto_sel = "Auto pegar item selecionado",
@@ -274,6 +303,7 @@ local Locales = {
         tog_auto_melee = "Auto pegar corpo a corpo",
         tog_auto_shield = "Auto pegar escudo",
         tog_auto_c4 = "Auto pegar C4",
+        tog_auto_food = "Coletar comida automaticamente",
         ni_missing_t = "Item não encontrado", ni_missing_c = "Este item não está no mapa agora.",
         ni_requested_t = "Coleta enviada", ni_requested_c = "Item encontrado: %s. Pedido de coleta enviado.",
         ni_got_t = "Item pego", ni_got_c = "Pego: %s",
@@ -283,6 +313,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Revólver", it_m9 = "M9 (pistola)",
         it_shield = "Escudo", it_keycard = "Cartão", it_taser = "Taser",
         it_handcuffs = "Algemas", it_knife = "Faca", it_hammer = "Martelo", it_c4 = "C4",
+        it_food = "Comida da cafeteria", it_soda = "Refrigerante",
         p_save_t = "Salvar ajustes",
         p_save_c = "Os ajustes são salvos em NexusHub/PrisonLife.rfld e restaurados ao reiniciar.",
         p_lang_t = "Idioma", p_lang_c = "Idioma da conta: %s (%s).",
@@ -312,6 +343,11 @@ local Locales = {
         sl_miss = "Chance de rater",
         p_miss_t = "Chance de rater",
         p_miss_c = "0% — touche toujours. 100% — rate toujours : la balle va quand même vers l'ennemi et passe à côté.",
+        dd_miss_weapon = "Arme exception",
+        opt_miss_none = "Aucune exception",
+        sl_weapon_miss = "Chance de rater de l'arme",
+        p_miss_exc_t = "Chance de rater par arme",
+        p_miss_exc_c = "Choisis une arme et donne-lui sa propre chance de rater. Les autres utilisent la valeur globale.",
         sl_dist = "Distance max",
         dd_target = "Mode de cible",
         opt_nearest = "Ennemi le plus proche",
@@ -330,7 +366,7 @@ local Locales = {
         tog_walls = "Visible à travers les murs", tog_allies = "Afficher les alliés", sl_espdist = "Distance ESP",
         sec_items = "Ramassage d'objets",
         p_items_t = "Ramassage silencieux",
-        p_items_c = "Prend des objets sur la carte sans te téléporter. Fonctionne avec les givers, outils et armes si le jeu l'autorise.",
+        p_items_c = "Prend les objets de la carte en silence : se téléporte sous le giver, prend l'objet et revient. Seulement les objets de ton équipe et les gamepasses achetés.",
         dd_item = "Objet à prendre", btn_take = "Prendre l'objet",
         sec_auto = "Ramassage auto",
         tog_auto_sel = "Auto ramasser l'objet sélectionné",
@@ -341,6 +377,7 @@ local Locales = {
         tog_auto_melee = "Auto ramasser le corps à corps",
         tog_auto_shield = "Auto ramasser le bouclier",
         tog_auto_c4 = "Auto ramasser le C4",
+        tog_auto_food = "Ramasser la nourriture automatiquement",
         ni_missing_t = "Objet introuvable", ni_missing_c = "Cet objet n'est pas sur la carte actuellement.",
         ni_requested_t = "Ramassage envoyé", ni_requested_c = "Objet trouvé : %s. Demande envoyée.",
         ni_got_t = "Objet pris", ni_got_c = "Ramassé : %s",
@@ -350,6 +387,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistolet)",
         it_shield = "Bouclier", it_keycard = "Carte", it_taser = "Taser",
         it_handcuffs = "Menottes", it_knife = "Couteau", it_hammer = "Marteau", it_c4 = "C4",
+        it_food = "Nourriture de la cantine", it_soda = "Soda",
         p_save_t = "Sauvegarde des réglages",
         p_save_c = "Les réglages sont sauvegardés dans NexusHub/PrisonLife.rfld et restaurés au redémarrage.",
         p_lang_t = "Langue", p_lang_c = "Langue du compte : %s (%s).",
@@ -379,6 +417,11 @@ local Locales = {
         sl_miss = "Fehlschusschance",
         p_miss_t = "Fehlschusschance",
         p_miss_c = "0% — trifft immer. 100% — verfehlt immer: die Kugel fliegt trotzdem zum Gegner und zieht knapp vorbei.",
+        dd_miss_weapon = "Waffen-Ausnahme",
+        opt_miss_none = "Keine Ausnahme",
+        sl_weapon_miss = "Waffen-Fehlschusschance",
+        p_miss_exc_t = "Fehlschusschance pro Waffe",
+        p_miss_exc_c = "Wähle eine Waffe und stelle ihre eigene Fehlschusschance ein. Andere nutzen den globalen Wert.",
         sl_dist = "Max. Distanz",
         dd_target = "Zielmodus",
         opt_nearest = "Nächster Gegner",
@@ -397,7 +440,7 @@ local Locales = {
         tog_walls = "Durch Wände sichtbar", tog_allies = "Verbündete anzeigen", sl_espdist = "ESP-Distanz",
         sec_items = "Item-Aufnahme",
         p_items_t = "Stille Aufnahme",
-        p_items_c = "Nimmt Items von der Karte ohne Teleport. Funktioniert mit Givern, Waffen und Tools, wenn das Spiel es erlaubt.",
+        p_items_c = "Nimmt Kartenobjekte lautlos: teleportiert unter den Giver, nimmt das Objekt und kehrt zurück. Nur Team-Objekte und gekaufte Gamepässe.",
         dd_item = "Item zum Nehmen", btn_take = "Item nehmen",
         sec_auto = "Auto-Aufnahme",
         tog_auto_sel = "Ausgewähltes Item automatisch nehmen",
@@ -408,6 +451,7 @@ local Locales = {
         tog_auto_melee = "Nahkampf automatisch nehmen",
         tog_auto_shield = "Schild automatisch nehmen",
         tog_auto_c4 = "C4 automatisch nehmen",
+        tog_auto_food = "Essen automatisch aufheben",
         ni_missing_t = "Item nicht gefunden", ni_missing_c = "Dieses Item ist gerade nicht auf der Karte.",
         ni_requested_t = "Aufnahme gesendet", ni_requested_c = "Item gefunden: %s. Anfrage gesendet.",
         ni_got_t = "Item genommen", ni_got_c = "Aufgenommen: %s",
@@ -417,6 +461,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (Pistole)",
         it_shield = "Schild", it_keycard = "Schlüsselkarte", it_taser = "Taser",
         it_handcuffs = "Handschellen", it_knife = "Messer", it_hammer = "Hammer", it_c4 = "C4",
+        it_food = "Kantinenessen", it_soda = "Limonade",
         p_save_t = "Einstellungen speichern",
         p_save_c = "Einstellungen werden in NexusHub/PrisonLife.rfld gespeichert und beim Neustart geladen.",
         p_lang_t = "Sprache", p_lang_c = "Kontosprache: %s (%s).",
@@ -446,6 +491,11 @@ local Locales = {
         sl_miss = "Probabilità di mancare",
         p_miss_t = "Probabilità di mancare",
         p_miss_c = "0% — colpisce sempre. 100% — manca sempre: il proiettile va comunque verso il nemico e gli passa accanto.",
+        dd_miss_weapon = "Arma eccezione",
+        opt_miss_none = "Nessuna eccezione",
+        sl_weapon_miss = "Errore dell'arma",
+        p_miss_exc_t = "Errore per arma",
+        p_miss_exc_c = "Scegli un'arma e impostale il suo tasso di errore. Le altre usano il valore globale.",
         sl_dist = "Distanza max",
         dd_target = "Modalità bersaglio",
         opt_nearest = "Nemico più vicino",
@@ -464,7 +514,7 @@ local Locales = {
         tog_walls = "Visibile attraverso i muri", tog_allies = "Mostra alleati", sl_espdist = "Distanza ESP",
         sec_items = "Raccolta oggetti",
         p_items_t = "Raccolta silenziosa",
-        p_items_c = "Prende oggetti dalla mappa senza teletrasportarti. Funziona con giver, strumenti e armi se il gioco lo permette.",
+        p_items_c = "Prende oggetti dalla mappa in silenzio: si teletrasporta sotto il giver, prende l'oggetto e torna. Solo oggetti del tuo team e gamepass acquistati.",
         dd_item = "Oggetto da prendere", btn_take = "Prendi oggetto",
         sec_auto = "Raccolta automatica",
         tog_auto_sel = "Auto prendi oggetto selezionato",
@@ -475,6 +525,7 @@ local Locales = {
         tog_auto_melee = "Auto prendi corpo a corpo",
         tog_auto_shield = "Auto prendi scudo",
         tog_auto_c4 = "Auto prendi C4",
+        tog_auto_food = "Raccolta automatica cibo",
         ni_missing_t = "Oggetto non trovato", ni_missing_c = "Questo oggetto non è sulla mappa ora.",
         ni_requested_t = "Raccolta inviata", ni_requested_c = "Oggetto trovato: %s. Richiesta inviata.",
         ni_got_t = "Oggetto preso", ni_got_c = "Raccolto: %s",
@@ -484,6 +535,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistola)",
         it_shield = "Scudo", it_keycard = "Key card", it_taser = "Taser",
         it_handcuffs = "Manette", it_knife = "Coltello", it_hammer = "Martello", it_c4 = "C4",
+        it_food = "Cibo della mensa", it_soda = "Bibita",
         p_save_t = "Salvataggio impostazioni",
         p_save_c = "Le impostazioni sono salvate in NexusHub/PrisonLife.rfld e ripristinate al riavvio.",
         p_lang_t = "Lingua", p_lang_c = "Lingua account: %s (%s).",
@@ -513,6 +565,11 @@ local Locales = {
         sl_miss = "Kaçırma şansı",
         p_miss_t = "Kaçırma şansı",
         p_miss_c = "0% — her zaman isabet. 100% — her zaman ıskalar: mermi yine düşmana doğru gider ve yanından geçer.",
+        dd_miss_weapon = "İstisna silah",
+        opt_miss_none = "İstisna yok",
+        sl_weapon_miss = "Silah kaçırma şansı",
+        p_miss_exc_t = "Silaha özel kaçırma şansı",
+        p_miss_exc_c = "Bir silah seç ve ona özel kaçırma oranını ayarla. Diğerleri genel değeri kullanır.",
         sl_dist = "Maks. mesafe",
         dd_target = "Hedef modu",
         opt_nearest = "En yakın düşman",
@@ -531,7 +588,7 @@ local Locales = {
         tog_walls = "Duvarlardan görünür", tog_allies = "Dostları göster", sl_espdist = "ESP mesafesi",
         sec_items = "Eşya toplama",
         p_items_t = "Sessiz toplama",
-        p_items_c = "Seni ışınlamadan haritadaki eşyaları alır. Oyun izin verirse giver, alet ve silahlarla çalışır.",
+        p_items_c = "Haritadaki eşyaları sessizce alır: giver'ın altına ışınlanır, eşyayı alır ve geri döner. Sadece takımının eşyaları ve satın alınan gamepass'ler.",
         dd_item = "Alınacak eşya", btn_take = "Eşyayı al",
         sec_auto = "Otomatik toplama",
         tog_auto_sel = "Seçili eşyayı otomatik al",
@@ -542,6 +599,7 @@ local Locales = {
         tog_auto_melee = "Yakın dövüşü otomatik al",
         tog_auto_shield = "Kalkanı otomatik al",
         tog_auto_c4 = "C4'ü otomatik al",
+        tog_auto_food = "Yemekleri otomatik al",
         ni_missing_t = "Eşya bulunamadı", ni_missing_c = "Bu eşya şu anda haritada yok.",
         ni_requested_t = "Toplama gönderildi", ni_requested_c = "Eşya bulundu: %s. Toplama isteği gönderildi.",
         ni_got_t = "Eşya alındı", ni_got_c = "Alındı: %s",
@@ -551,6 +609,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (tabanca)",
         it_shield = "Kalkan", it_keycard = "Kart", it_taser = "Taser",
         it_handcuffs = "Kelepçe", it_knife = "Bıçak", it_hammer = "Çekiç", it_c4 = "C4",
+        it_food = "Yemekhane yemeği", it_soda = "Gazoz",
         p_save_t = "Ayarları kaydetme",
         p_save_c = "Ayarlar NexusHub/PrisonLife.rfld dosyasına kaydedilir ve yeniden başlatınca yüklenir.",
         p_lang_t = "Dil", p_lang_c = "Hesap dili: %s (%s).",
@@ -580,6 +639,11 @@ local Locales = {
         sl_miss = "نسبة الخطأ",
         p_miss_t = "نسبة الخطأ",
         p_miss_c = "0% — إصابة دائمة. 100% — خطأ دائم: الرصاصة تتجه نحو العدو وتمر بجانبه.",
+        dd_miss_weapon = "سلاح استثناء",
+        opt_miss_none = "بدون استثناء",
+        sl_weapon_miss = "نسبة خطأ السلاح",
+        p_miss_exc_t = "نسبة خطأ لكل سلاح",
+        p_miss_exc_c = "اختر سلاحاً وحدد نسبة الخطأ الخاصة به. البقية تستخدم القيمة العامة.",
         sl_dist = "أقصى مسافة",
         dd_target = "وضع الهدف",
         opt_nearest = "أقرب عدو",
@@ -598,7 +662,7 @@ local Locales = {
         tog_walls = "مرئي عبر الجدران", tog_allies = "إظهار الحلفاء", sl_espdist = "مسافة ESP",
         sec_items = "التقاط العناصر",
         p_items_t = "التقاط صامت",
-        p_items_c = "يأخذ العناصر من الخريطة دون نقل اللاعب. يعمل مع المعطيات والأدوات والأسلحة إذا سمحت اللعبة.",
+        p_items_c = "يلتقط عناصر الخريطة بصمت: ينتقل تحت المعطي، يأخذ العنصر ثم يعود. فقط عناصر فريقك والـ gamepassات المشتراة.",
         dd_item = "العنصر المطلوب", btn_take = "خذ العنصر",
         sec_auto = "التقاط تلقائي",
         tog_auto_sel = "التقاط العنصر المحدد تلقائياً",
@@ -609,6 +673,7 @@ local Locales = {
         tog_auto_melee = "التقاط القتال القريب تلقائياً",
         tog_auto_shield = "التقاط الدرع تلقائياً",
         tog_auto_c4 = "التقاط C4 تلقائياً",
+        tog_auto_food = "التقاط الطعام تلقائياً",
         ni_missing_t = "العنصر غير موجود", ni_missing_c = "هذا العنصر غير موجود على الخريطة حالياً.",
         ni_requested_t = "تم إرسال الالتقاط", ni_requested_c = "تم العثور على العنصر: %s. تم إرسال الطلب.",
         ni_got_t = "تم أخذ العنصر", ni_got_c = "تم الالتقاط: %s",
@@ -618,6 +683,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "مسدس دوار", it_m9 = "M9 (مسدس)",
         it_shield = "درع", it_keycard = "بطاقة", it_taser = "صاعق",
         it_handcuffs = "أصفاد", it_knife = "سكين", it_hammer = "مطرقة", it_c4 = "C4",
+        it_food = "طعام المقصف", it_soda = "مشروب غازي",
         p_save_t = "حفظ الإعدادات",
         p_save_c = "تُحفظ الإعدادات في NexusHub/PrisonLife.rfld وتُستعاد بعد إعادة التشغيل.",
         p_lang_t = "اللغة", p_lang_c = "لغة الحساب: %s (%s).",
@@ -647,6 +713,11 @@ local Locales = {
         sl_miss = "मिस होने का मौका",
         p_miss_t = "मिस होने का मौका",
         p_miss_c = "0% — हमेशा हिट। 100% — हमेशा मिस: गोली फिर भी दुश्मन की ओर जाती है और उसके पास से निकल जाती है।",
+        dd_miss_weapon = "हथियार अपवाद",
+        opt_miss_none = "कोई अपवाद नहीं",
+        sl_weapon_miss = "हथियार मिस चांस",
+        p_miss_exc_t = "हथियार के अनुसार मिस चांस",
+        p_miss_exc_c = "एक हथियार चुनें और उसका अपना मिस प्रतिशत सेट करें। बाकी वैश्विक मान का उपयोग करेंगे।",
         sl_dist = "अधिकतम दूरी",
         dd_target = "टारगेट मोड",
         opt_nearest = "निकटतम दुश्मन",
@@ -665,7 +736,7 @@ local Locales = {
         tog_walls = "दीवारों के पार दिखे", tog_allies = "साथियों को दिखाएं", sl_espdist = "ESP दूरी",
         sec_items = "आइटम उठाना",
         p_items_t = "साइलेंट पिकअप",
-        p_items_c = "बिना टेलीपोर्ट किए मैप से आइटम उठाता है। गेम अनुमति दे तो giver, टूल्स और हथियारों के साथ काम करता है।",
+        p_items_c = "मैप आइटम चुपचाप लेता है: giver के नीचे टेलीपोर्ट होकर आइटम लेता है और वापस आता है। केवल अपनी टीम के आइटम और खरीदे गए गेमपास।",
         dd_item = "उठाने वाला आइटम", btn_take = "आइटम लें",
         sec_auto = "ऑटो पिकअप",
         tog_auto_sel = "चुना हुआ आइटम ऑटो लें",
@@ -676,6 +747,7 @@ local Locales = {
         tog_auto_melee = "मेली हथियार ऑटो लें",
         tog_auto_shield = "रायट शील्ड ऑटो लें",
         tog_auto_c4 = "C4 ऑटो लें",
+        tog_auto_food = "भोजन ऑटो पिकअप",
         ni_missing_t = "आइटम नहीं मिला", ni_missing_c = "यह आइटम अभी मैप पर नहीं है।",
         ni_requested_t = "पिकअप भेजा गया", ni_requested_c = "आइटम मिला: %s। पिकअप रिक्वेस्ट भेजी गई।",
         ni_got_t = "आइटम मिल गया", ni_got_c = "उठाया: %s",
@@ -685,6 +757,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "रिवॉल्वर", it_m9 = "M9 (पिस्तौल)",
         it_shield = "शील्ड", it_keycard = "की कार्ड", it_taser = "टेसर",
         it_handcuffs = "हथकड़ी", it_knife = "चाकू", it_hammer = "हथौड़ा", it_c4 = "C4",
+        it_food = "कैफ़ेटेरिया का खाना", it_soda = "सोडा",
         p_save_t = "सेटिंग्स सेव",
         p_save_c = "सेटिंग्स NexusHub/PrisonLife.rfld में सेव होती हैं और रीस्टार्ट पर वापस आती हैं।",
         p_lang_t = "भाषा", p_lang_c = "अकाउंट भाषा: %s (%s)।",
@@ -714,6 +787,11 @@ local Locales = {
         sl_miss = "Peluang meleset",
         p_miss_t = "Peluang meleset",
         p_miss_c = "0% — selalu kena. 100% — selalu meleset: peluru tetap menuju musuh dan lewat di sampingnya.",
+        dd_miss_weapon = "Pengecualian senjata",
+        opt_miss_none = "Tanpa pengecualian",
+        sl_weapon_miss = "Peluang meleset senjata",
+        p_miss_exc_t = "Peluang meleset per senjata",
+        p_miss_exc_c = "Pilih senjata dan atur peluang melesetnya sendiri. Senjata lain memakai nilai global.",
         sl_dist = "Jarak maks",
         dd_target = "Mode target",
         opt_nearest = "Musuh terdekat",
@@ -732,7 +810,7 @@ local Locales = {
         tog_walls = "Terlihat menembus dinding", tog_allies = "Tampilkan sekutu", sl_espdist = "Jarak ESP",
         sec_items = "Ambil item",
         p_items_t = "Ambil senyap",
-        p_items_c = "Mengambil item dari map tanpa teleport. Bekerja dengan giver, tool, dan senjata jika game mengizinkan.",
+        p_items_c = "Mengambil item peta dengan diam: teleport ke bawah giver, ambil item, lalu kembali. Hanya item timmu dan gamepass yang dibeli.",
         dd_item = "Item yang diambil", btn_take = "Ambil item",
         sec_auto = "Ambil otomatis",
         tog_auto_sel = "Ambil otomatis item terpilih",
@@ -743,6 +821,7 @@ local Locales = {
         tog_auto_melee = "Ambil otomatis senjata jarak dekat",
         tog_auto_shield = "Ambil otomatis perisai",
         tog_auto_c4 = "Ambil otomatis C4",
+        tog_auto_food = "Ambil makanan otomatis",
         ni_missing_t = "Item tidak ditemukan", ni_missing_c = "Item ini tidak ada di map sekarang.",
         ni_requested_t = "Permintaan dikirim", ni_requested_c = "Item ditemukan: %s. Permintaan ambil dikirim.",
         ni_got_t = "Item diambil", ni_got_c = "Diambil: %s",
@@ -752,6 +831,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistol)",
         it_shield = "Perisai", it_keycard = "Kartu", it_taser = "Taser",
         it_handcuffs = "Borgol", it_knife = "Pisau", it_hammer = "Palu", it_c4 = "C4",
+        it_food = "Makanan kantin", it_soda = "Soda",
         p_save_t = "Simpan pengaturan",
         p_save_c = "Pengaturan disimpan di NexusHub/PrisonLife.rfld dan dipulihkan setelah restart.",
         p_lang_t = "Bahasa", p_lang_c = "Bahasa akun: %s (%s).",
@@ -781,6 +861,11 @@ local Locales = {
         sl_miss = "Tỷ lệ trượt",
         p_miss_t = "Tỷ lệ trượt",
         p_miss_c = "0% — luôn trúng. 100% — luôn trượt: đạn vẫn bay về phía địch và lướt qua bên cạnh.",
+        dd_miss_weapon = "Vũ khí ngoại lệ",
+        opt_miss_none = "Không có ngoại lệ",
+        sl_weapon_miss = "Tỷ lệ trượt của vũ khí",
+        p_miss_exc_t = "Tỷ lệ trượt riêng cho vũ khí",
+        p_miss_exc_c = "Chọn một vũ khí và đặt tỷ lệ trượt riêng cho nó. Các vũ khí khác dùng giá trị chung.",
         sl_dist = "Khoảng cách tối đa",
         dd_target = "Chế độ mục tiêu",
         opt_nearest = "Kẻ địch gần nhất",
@@ -799,7 +884,7 @@ local Locales = {
         tog_walls = "Nhìn xuyên tường", tog_allies = "Hiện đồng đội", sl_espdist = "Khoảng cách ESP",
         sec_items = "Nhặt vật phẩm",
         p_items_t = "Nhặt im lặng",
-        p_items_c = "Lấy vật phẩm trên bản đồ mà không dịch chuyển. Hoạt động với giver, dụng cụ và vũ khí nếu game cho phép.",
+        p_items_c = "Lấy vật phẩm trên bản đồ một cách im lặng: dịch chuyển xuống dưới giver, lấy vật phẩm rồi quay lại. Chỉ vật phẩm của đội bạn và gamepass đã mua.",
         dd_item = "Vật phẩm cần lấy", btn_take = "Lấy vật phẩm",
         sec_auto = "Tự động nhặt",
         tog_auto_sel = "Tự nhặt vật phẩm đã chọn",
@@ -810,6 +895,7 @@ local Locales = {
         tog_auto_melee = "Tự nhặt vũ khí cận chiến",
         tog_auto_shield = "Tự nhặt khiên",
         tog_auto_c4 = "Tự nhặt C4",
+        tog_auto_food = "Tự động nhặt đồ ăn",
         ni_missing_t = "Không tìm thấy vật phẩm", ni_missing_c = "Vật phẩm này hiện không có trên bản đồ.",
         ni_requested_t = "Đã gửi yêu cầu", ni_requested_c = "Đã tìm thấy: %s. Đã gửi yêu cầu nhặt.",
         ni_got_t = "Đã lấy vật phẩm", ni_got_c = "Đã nhặt: %s",
@@ -819,6 +905,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Súng lục ổ xoay", it_m9 = "M9 (súng ngắn)",
         it_shield = "Khiên", it_keycard = "Thẻ từ", it_taser = "Taser",
         it_handcuffs = "Còng tay", it_knife = "Dao", it_hammer = "Búa", it_c4 = "C4",
+        it_food = "Đồ ăn căng tin", it_soda = "Nước ngọt",
         p_save_t = "Lưu cài đặt",
         p_save_c = "Cài đặt được lưu vào NexusHub/PrisonLife.rfld và khôi phục sau khi khởi động lại.",
         p_lang_t = "Ngôn ngữ", p_lang_c = "Ngôn ngữ tài khoản: %s (%s).",
@@ -848,6 +935,11 @@ local Locales = {
         sl_miss = "โอกาสพลาด",
         p_miss_t = "โอกาสพลาด",
         p_miss_c = "0% — ยิงโดนเสมอ 100% — พลาดเสมอ: กระสุนยังวิ่งไปทางศัตรูและผ่านข้างๆ",
+        dd_miss_weapon = "อาวุธข้อยกเว้น",
+        opt_miss_none = "ไม่มีข้อยกเว้น",
+        sl_weapon_miss = "โอกาสพลาดของอาวุธ",
+        p_miss_exc_t = "โอกาสพลาดแยกตามอาวุธ",
+        p_miss_exc_c = "เลือกอาวุธและตั้งโอกาสพลาดของมันเอง อาวุธอื่นใช้ค่าทั่วไป",
         sl_dist = "ระยะสูงสุด",
         dd_target = "โหมดเป้าหมาย",
         opt_nearest = "ศัตรูที่ใกล้ที่สุด",
@@ -866,7 +958,7 @@ local Locales = {
         tog_walls = "มองเห็นผ่านกำแพง", tog_allies = "แสดงพวกพ้อง", sl_espdist = "ระยะ ESP",
         sec_items = "เก็บไอเท็ม",
         p_items_t = "เก็บแบบเงียบ",
-        p_items_c = "เก็บไอเท็มบนแผนที่โดยไม่วาร์ป ใช้ได้กับ giver เครื่องมือ และอาวุธหากเกมอนุญาต",
+        p_items_c = "หยิบไอเทมบนแผนที่อย่างเงียบ ๆ: วาร์ปไปใต้ giver หยิบไอเทมแล้วกลับมา เฉพาะไอเทมของทีมคุณและ gamepass ที่ซื้อแล้ว",
         dd_item = "ไอเท็มที่จะเก็บ", btn_take = "เก็บไอเท็ม",
         sec_auto = "เก็บอัตโนมัติ",
         tog_auto_sel = "เก็บไอเท็มที่เลือกอัตโนมัติ",
@@ -877,6 +969,7 @@ local Locales = {
         tog_auto_melee = "เก็บอาวุธระยะประชิดอัตโนมัติ",
         tog_auto_shield = "เก็บโล่อัตโนมัติ",
         tog_auto_c4 = "เก็บ C4 อัตโนมัติ",
+        tog_auto_food = "หยิบอาหารอัตโนมัติ",
         ni_missing_t = "ไม่พบไอเท็ม", ni_missing_c = "ตอนนี้ไม่มีไอเท็มนี้บนแผนที่",
         ni_requested_t = "ส่งคำขอเก็บแล้ว", ni_requested_c = "พบไอเท็ม: %s ส่งคำขอเก็บแล้ว",
         ni_got_t = "ได้ไอเท็มแล้ว", ni_got_c = "เก็บได้: %s",
@@ -886,6 +979,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "ปืนลูกโม่", it_m9 = "M9 (ปืนพก)",
         it_shield = "โล่", it_keycard = "คีย์การ์ด", it_taser = "Taser",
         it_handcuffs = "กุญแจมือ", it_knife = "มีด", it_hammer = "ค้อน", it_c4 = "C4",
+        it_food = "อาหารโรงอาหาร", it_soda = "น้ำอัดลม",
         p_save_t = "บันทึกการตั้งค่า",
         p_save_c = "บันทึกการตั้งค่าไว้ที่ NexusHub/PrisonLife.rfld และคืนค่าเมื่อเริ่มใหม่",
         p_lang_t = "ภาษา", p_lang_c = "ภาษาบัญชี: %s (%s)",
@@ -915,6 +1009,11 @@ local Locales = {
         sl_miss = "外れる確率",
         p_miss_t = "外れる確率",
         p_miss_c = "0% — 必ず命中。100% — 必ず外れる：弾は敵の方向へ飛び、横を通過します。",
+        dd_miss_weapon = "例外の武器",
+        opt_miss_none = "例外なし",
+        sl_weapon_miss = "武器の外れ確率",
+        p_miss_exc_t = "武器ごとの外れ確率",
+        p_miss_exc_c = "武器を選び、その武器専用の外れ確率を設定します。他の武器は全体の値を使います。",
         sl_dist = "最大距離",
         dd_target = "ターゲットモード",
         opt_nearest = "最も近い敵",
@@ -933,7 +1032,7 @@ local Locales = {
         tog_walls = "壁越しに見える", tog_allies = "味方も表示", sl_espdist = "ESP 距離",
         sec_items = "アイテム取得",
         p_items_t = "サイレント取得",
-        p_items_c = "テレポートせずにマップ上のアイテムを取ります。ゲームが許可すれば giver、ツール、武器に対応。",
+        p_items_c = "マップのアイテムを静かに取得します。ギバーの下へ移動してアイテムを取り、すぐ戻ります。自分のチームのアイテムと購入済みゲームパスのみ対象です。",
         dd_item = "取るアイテム", btn_take = "アイテムを取る",
         sec_auto = "自動取得",
         tog_auto_sel = "選択アイテムを自動取得",
@@ -944,6 +1043,7 @@ local Locales = {
         tog_auto_melee = "近接武器を自動取得",
         tog_auto_shield = "盾を自動取得",
         tog_auto_c4 = "C4 を自動取得",
+        tog_auto_food = "食料を自動取得",
         ni_missing_t = "アイテムなし", ni_missing_c = "このアイテムは今マップにありません。",
         ni_requested_t = "取得リクエスト送信", ni_requested_c = "発見: %s。取得リクエストを送信しました。",
         ni_got_t = "アイテム取得", ni_got_c = "取得: %s",
@@ -953,6 +1053,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "リボルバー", it_m9 = "M9 (ピストル)",
         it_shield = "盾", it_keycard = "キーカード", it_taser = "テーザー",
         it_handcuffs = "手錠", it_knife = "ナイフ", it_hammer = "ハンマー", it_c4 = "C4",
+        it_food = "食堂の食事", it_soda = "ソーダ",
         p_save_t = "設定の保存",
         p_save_c = "設定は NexusHub/PrisonLife.rfld に保存され、再起動後に復元されます。",
         p_lang_t = "言語", p_lang_c = "アカウント言語: %s (%s)。",
@@ -982,6 +1083,11 @@ local Locales = {
         sl_miss = "빗나갈 확률",
         p_miss_t = "빗나갈 확률",
         p_miss_c = "0% — 항상 명중. 100% — 항상 빗나감: 총알은 적 쪽으로 날아가 옆을 스칩니다.",
+        dd_miss_weapon = "예외 무기",
+        opt_miss_none = "예외 없음",
+        sl_weapon_miss = "무기 빗나감 확률",
+        p_miss_exc_t = "무기별 빗나감 확률",
+        p_miss_exc_c = "무기를 선택해 그 무기만의 빗나감 확률을 설정하세요. 다른 무기는 전체 값을 사용합니다.",
         sl_dist = "최대 거리",
         dd_target = "목표 모드",
         opt_nearest = "가장 가까운 적",
@@ -1000,7 +1106,7 @@ local Locales = {
         tog_walls = "벽 너머 보기", tog_allies = "아군 표시", sl_espdist = "ESP 거리",
         sec_items = "아이템 줍기",
         p_items_t = "조용한 줍기",
-        p_items_c = "텔레포트 없이 맵의 아이템을 줍습니다. 게임이 허용하면 giver, 도구, 무기에 작동합니다.",
+        p_items_c = "맵 아이템을 조용히 줍습니다. 기버 아래로 이동해 아이템을 가져온 뒤 돌아옵니다. 같은 팀 아이템과 구매한 게임패스만 대상입니다.",
         dd_item = "줍을 아이템", btn_take = "아이템 줍기",
         sec_auto = "자동 줍기",
         tog_auto_sel = "선택 아이템 자동 줍기",
@@ -1011,6 +1117,7 @@ local Locales = {
         tog_auto_melee = "근접 무기 자동 줍기",
         tog_auto_shield = "방패 자동 줍기",
         tog_auto_c4 = "C4 자동 줍기",
+        tog_auto_food = "음식 자동 줍기",
         ni_missing_t = "아이템 없음", ni_missing_c = "지금 맵에 이 아이템이 없습니다.",
         ni_requested_t = "줍기 요청 전송", ni_requested_c = "아이템 발견: %s. 줍기 요청을 보냈습니다.",
         ni_got_t = "아이템 획득", ni_got_c = "획득: %s",
@@ -1020,6 +1127,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "리볼버", it_m9 = "M9 (권총)",
         it_shield = "방패", it_keycard = "키카드", it_taser = "테이저",
         it_handcuffs = "수갑", it_knife = "칼", it_hammer = "망치", it_c4 = "C4",
+        it_food = "식당 음식", it_soda = "탄산음료",
         p_save_t = "설정 저장",
         p_save_c = "설정은 NexusHub/PrisonLife.rfld에 저장되며 재시작 후 복원됩니다.",
         p_lang_t = "언어", p_lang_c = "계정 언어: %s (%s).",
@@ -1049,6 +1157,11 @@ local Locales = {
         sl_miss = "未命中概率",
         p_miss_t = "未命中概率",
         p_miss_c = "0% — 必定命中。100% — 必定未命中：子弹仍飞向敌人并从其旁边掠过。",
+        dd_miss_weapon = "例外武器",
+        opt_miss_none = "无例外",
+        sl_weapon_miss = "武器未命中率",
+        p_miss_exc_t = "按武器设置未命中率",
+        p_miss_exc_c = "选择一把武器并设置它自己的未命中率，其他武器使用全局值。",
         sl_dist = "最大距离",
         dd_target = "目标模式",
         opt_nearest = "最近的敌人",
@@ -1067,7 +1180,7 @@ local Locales = {
         tog_walls = "穿墙可见", tog_allies = "显示队友", sl_espdist = "透视距离",
         sec_items = "拾取物品",
         p_items_t = "静默拾取",
-        p_items_c = "不传送即可拾取地图上的物品。游戏允许时支持发放器、掉落工具和武器。",
+        p_items_c = "静默拾取地图物品：传送到发放器下方，拾取后立即返回。仅限本队物品和已购买的游戏通行证。",
         dd_item = "要拾取的物品", btn_take = "拾取物品",
         sec_auto = "自动拾取",
         tog_auto_sel = "自动拾取所选物品",
@@ -1078,6 +1191,7 @@ local Locales = {
         tog_auto_melee = "自动拾取近战武器",
         tog_auto_shield = "自动拾取防暴盾",
         tog_auto_c4 = "自动拾取 C4",
+        tog_auto_food = "自动拾取食物",
         ni_missing_t = "未找到物品", ni_missing_c = "地图上现在没有这个物品。",
         ni_requested_t = "已发送拾取请求", ni_requested_c = "找到物品：%s。已发送拾取请求。",
         ni_got_t = "已拾取物品", ni_got_c = "已拾取：%s",
@@ -1087,6 +1201,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "左轮手枪", it_m9 = "M9（手枪）",
         it_shield = "防暴盾", it_keycard = "门禁卡", it_taser = "电击枪",
         it_handcuffs = "手铐", it_knife = "小刀", it_hammer = "锤子", it_c4 = "C4",
+        it_food = "食堂食物", it_soda = "汽水",
         p_save_t = "保存设置",
         p_save_c = "设置保存在 NexusHub/PrisonLife.rfld，重启后自动恢复。",
         p_lang_t = "语言", p_lang_c = "账号语言：%s (%s)。",
@@ -1116,6 +1231,11 @@ local Locales = {
         sl_miss = "未命中機率",
         p_miss_t = "未命中機率",
         p_miss_c = "0% — 必定命中。100% — 必定未命中：子彈仍飛向敵人並從旁邊掠過。",
+        dd_miss_weapon = "例外武器",
+        opt_miss_none = "無例外",
+        sl_weapon_miss = "武器未命中率",
+        p_miss_exc_t = "依武器設定未命中率",
+        p_miss_exc_c = "選擇一把武器並設定它自己的未命中率，其他武器使用全域值。",
         sl_dist = "最大距離",
         dd_target = "目標模式",
         opt_nearest = "最近的敵人",
@@ -1134,7 +1254,7 @@ local Locales = {
         tog_walls = "穿牆可見", tog_allies = "顯示隊友", sl_espdist = "透視距離",
         sec_items = "拾取物品",
         p_items_t = "靜默拾取",
-        p_items_c = "不傳送即可拾取地圖上的物品。遊戲允許時支援發放器、掉落工具和武器。",
+        p_items_c = "靜默拾取地圖物品：傳送到發放器下方，拾取後立即返回。僅限本隊物品和已購買的遊戲通行證。",
         dd_item = "要拾取的物品", btn_take = "拾取物品",
         sec_auto = "自動拾取",
         tog_auto_sel = "自動拾取所選物品",
@@ -1145,6 +1265,7 @@ local Locales = {
         tog_auto_melee = "自動拾取近戰武器",
         tog_auto_shield = "自動拾取防暴盾",
         tog_auto_c4 = "自動拾取 C4",
+        tog_auto_food = "自動拾取食物",
         ni_missing_t = "未找到物品", ni_missing_c = "地圖上現在沒有這個物品。",
         ni_requested_t = "已發送拾取請求", ni_requested_c = "找到物品：%s。已發送拾取請求。",
         ni_got_t = "已拾取物品", ni_got_c = "已拾取：%s",
@@ -1154,6 +1275,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "左輪手槍", it_m9 = "M9（手槍）",
         it_shield = "防暴盾", it_keycard = "門禁卡", it_taser = "電擊槍",
         it_handcuffs = "手銬", it_knife = "小刀", it_hammer = "錘子", it_c4 = "C4",
+        it_food = "食堂食物", it_soda = "汽水",
         p_save_t = "儲存設定",
         p_save_c = "設定儲存在 NexusHub/PrisonLife.rfld，重新啟動後自動還原。",
         p_lang_t = "語言", p_lang_c = "帳號語言：%s (%s)。",
@@ -1183,6 +1305,11 @@ local Locales = {
         sl_miss = "Szansa pudła",
         p_miss_t = "Szansa pudła",
         p_miss_c = "0% — zawsze trafia. 100% — zawsze pudłuje: pocisk leci w stronę wroga i przelatuje obok.",
+        dd_miss_weapon = "Broń wyjątkowa",
+        opt_miss_none = "Brak wyjątku",
+        sl_weapon_miss = "Szansa pudła broni",
+        p_miss_exc_t = "Szansa pudła dla broni",
+        p_miss_exc_c = "Wybierz broń i ustaw jej własną szansę pudła. Pozostałe używają wartości globalnej.",
         sl_dist = "Maks. dystans",
         dd_target = "Tryb celu",
         opt_nearest = "Najbliższy wróg",
@@ -1201,7 +1328,7 @@ local Locales = {
         tog_walls = "Widoczne przez ściany", tog_allies = "Pokaż sojuszników", sl_espdist = "Dystans ESP",
         sec_items = "Podnoszenie przedmiotów",
         p_items_t = "Ciche podnoszenie",
-        p_items_c = "Bierze przedmioty z mapy bez teleportu. Działa z giverami, narzędziami i bronią, jeśli gra pozwala.",
+        p_items_c = "Po cichu zbiera przedmioty z mapy: teleportuje się pod giver, zabiera przedmiot i wraca. Tylko przedmioty twojej drużyny i kupione gamepassy.",
         dd_item = "Przedmiot do wzięcia", btn_take = "Weź przedmiot",
         sec_auto = "Auto podnoszenie",
         tog_auto_sel = "Auto bierz wybrany przedmiot",
@@ -1212,6 +1339,7 @@ local Locales = {
         tog_auto_melee = "Auto bierz broń białą",
         tog_auto_shield = "Auto bierz tarczę",
         tog_auto_c4 = "Auto bierz C4",
+        tog_auto_food = "Automatyczne zbieranie jedzenia",
         ni_missing_t = "Nie znaleziono przedmiotu", ni_missing_c = "Tego przedmiotu nie ma teraz na mapie.",
         ni_requested_t = "Wysłano podniesienie", ni_requested_c = "Znaleziono: %s. Wysłano prośbę o podniesienie.",
         ni_got_t = "Wzięto przedmiot", ni_got_c = "Podniesiono: %s",
@@ -1221,6 +1349,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Rewolwer", it_m9 = "M9 (pistolet)",
         it_shield = "Tarcza", it_keycard = "Karta", it_taser = "Taser",
         it_handcuffs = "Kajdanki", it_knife = "Nóż", it_hammer = "Młotek", it_c4 = "C4",
+        it_food = "Jedzenie ze stołówki", it_soda = "Napój gazowany",
         p_save_t = "Zapisywanie ustawień",
         p_save_c = "Ustawienia są zapisywane w NexusHub/PrisonLife.rfld i przywracane po restarcie.",
         p_lang_t = "Język", p_lang_c = "Język konta: %s (%s).",
@@ -1250,6 +1379,11 @@ local Locales = {
         sl_miss = "Шанс промаху",
         p_miss_t = "Шанс промаху",
         p_miss_c = "0% — завжди в ціль. 100% — завжди мимо: куля все одно летить у бік ворога й проходить поруч.",
+        dd_miss_weapon = "Зброя-виняток",
+        opt_miss_none = "Без винятку",
+        sl_weapon_miss = "Особистий шанс промаху",
+        p_miss_exc_t = "Особистий шанс для зброї",
+        p_miss_exc_c = "Вибери зброю та задай їй особистий шанс промаху. Інші використовують загальне значення.",
         sl_dist = "Макс. дистанція",
         dd_target = "Режим цілі",
         opt_nearest = "Найближчий ворог",
@@ -1268,7 +1402,7 @@ local Locales = {
         tog_walls = "Видно крізь стіни", tog_allies = "Показувати союзників", sl_espdist = "Дистанція підсвітки",
         sec_items = "Підбір предметів",
         p_items_t = "Тихий підбір",
-        p_items_c = "Підбирає предмети з карти без телепорту. Працює з гіверами, інструментами та зброєю, якщо гра дозволяє.",
+        p_items_c = "Тихо підбирає предмети з карти: телепортується під гівер, забирає предмет і повертається. Лише предмети своєї команди та куплені геймпаси.",
         dd_item = "Предмет для підбору", btn_take = "Взяти предмет",
         sec_auto = "Автопідбір",
         tog_auto_sel = "Автопідбір вибраного предмета",
@@ -1279,6 +1413,7 @@ local Locales = {
         tog_auto_melee = "Автопідбір ближнього бою",
         tog_auto_shield = "Автопідбір щита",
         tog_auto_c4 = "Автопідбір C4",
+        tog_auto_food = "Автопідбір їжі",
         ni_missing_t = "Предмет не знайдено", ni_missing_c = "Зараз цього предмета немає на карті.",
         ni_requested_t = "Запит надіслано", ni_requested_c = "Предмет знайдено: %s. Запит на підбір надіслано.",
         ni_got_t = "Предмет взято", ni_got_c = "Підібрано: %s",
@@ -1288,6 +1423,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Револьвер", it_m9 = "M9 (пістолет)",
         it_shield = "Щит", it_keycard = "Ключ-карта", it_taser = "Тазер",
         it_handcuffs = "Наручники", it_knife = "Ніж", it_hammer = "Молоток", it_c4 = "C4",
+        it_food = "Їжа з їдальні", it_soda = "Газованка",
         p_save_t = "Збереження налаштувань",
         p_save_c = "Налаштування зберігаються в NexusHub/PrisonLife.rfld і відновлюються після перезапуску.",
         p_lang_t = "Мова", p_lang_c = "Мова акаунта: %s (%s).",
@@ -1317,6 +1453,11 @@ local Locales = {
         sl_miss = "Miskans",
         p_miss_t = "Miskans",
         p_miss_c = "0% — raakt altijd. 100% — mist altijd: de kogel vliegt nog steeds naar de vijand en gaat er langs.",
+        dd_miss_weapon = "Wapen-uitzondering",
+        opt_miss_none = "Geen uitzondering",
+        sl_weapon_miss = "Wapen-mis kans",
+        p_miss_exc_t = "Mis kans per wapen",
+        p_miss_exc_c = "Kies een wapen en stel de eigen miskans in. Andere wapens gebruiken de algemene waarde.",
         sl_dist = "Max. afstand",
         dd_target = "Doelmodus",
         opt_nearest = "Dichtstbijzijnde vijand",
@@ -1335,7 +1476,7 @@ local Locales = {
         tog_walls = "Zichtbaar door muren", tog_allies = "Bondgenoten tonen", sl_espdist = "ESP-afstand",
         sec_items = "Items oppakken",
         p_items_t = "Stil oppakken",
-        p_items_c = "Pakt items van de kaart zonder te teleporteren. Werkt met givers, tools en wapens als het spel het toestaat.",
+        p_items_c = "Pakt kaartitems stil op: teleporteert onder de giver, pakt het item en keert terug. Alleen items van je team en gekochte gamepasses.",
         dd_item = "Item om te pakken", btn_take = "Item pakken",
         sec_auto = "Auto oppakken",
         tog_auto_sel = "Geselecteerd item automatisch pakken",
@@ -1346,6 +1487,7 @@ local Locales = {
         tog_auto_melee = "Melee automatisch pakken",
         tog_auto_shield = "Schild automatisch pakken",
         tog_auto_c4 = "C4 automatisch pakken",
+        tog_auto_food = "Eten automatisch oppakken",
         ni_missing_t = "Item niet gevonden", ni_missing_c = "Dit item is nu niet op de kaart.",
         ni_requested_t = "Oppakken verzonden", ni_requested_c = "Item gevonden: %s. Verzoek verzonden.",
         ni_got_t = "Item gepakt", ni_got_c = "Opgepakt: %s",
@@ -1355,6 +1497,7 @@ local Locales = {
         it_fal = "FAL", it_m700 = "M700", it_revolver = "Revolver", it_m9 = "M9 (pistool)",
         it_shield = "Schild", it_keycard = "Keycard", it_taser = "Taser",
         it_handcuffs = "Handboeien", it_knife = "Mes", it_hammer = "Hamer", it_c4 = "C4",
+        it_food = "Kantine-eten", it_soda = "Frisdrank",
         p_save_t = "Instellingen opslaan",
         p_save_c = "Instellingen worden opgeslagen in NexusHub/PrisonLife.rfld en hersteld na herstart.",
         p_lang_t = "Taal", p_lang_c = "Accounttaal: %s (%s).",
@@ -1467,7 +1610,9 @@ resetStuckGunState()
 local State = {
     Aimbot = true,
     MissChance = 0, -- 0 = always hit, 100 = always miss (near miss past target)
-    TargetMode = "nearest", -- "nearest" = closest enemy to player, "crosshair" = closest to aim
+    MissWeapon = nil, -- weapon name that overrides the global miss chance
+    MissWeaponChance = 0,
+    TargetMode = DEFAULT_TARGET_MODE, -- "nearest" = closest enemy to player, "crosshair" = closest to aim
     MaxDistance = 5000,
     VisibleOnly = false,
     HitPart = "Body",
@@ -1485,12 +1630,10 @@ local State = {
     SelectedItem = "MP5",
     AutoSelected = false,
     AutoWeapons = false,
-    AutoKeycard = false,
-    AutoPistol = false,
-    AutoTaser = false,
     AutoMelee = false,
     AutoShield = false,
     AutoC4 = false,
+    AutoFood = false,
 }
 
 local GunRemotes = ReplicatedStorage:FindFirstChild("GunRemotes") or ReplicatedStorage:WaitForChild("GunRemotes", 5)
@@ -1526,6 +1669,27 @@ local function getMyCharacter()
         return nil
     end
     return char, hum, hrp
+end
+
+local function getEquippedToolName()
+    local char = LocalPlayer.Character
+    if not char then
+        return nil
+    end
+    for _, child in ipairs(char:GetChildren()) do
+        if child:IsA("Tool") then
+            return child.Name
+        end
+    end
+    return nil
+end
+
+local function getEffectiveMissChance(state)
+    local weapon = getEquippedToolName()
+    if weapon and state.MissWeapon and weapon == state.MissWeapon then
+        return state.MissWeaponChance or 0
+    end
+    return state.MissChance or 0
 end
 
 local function hasCrimeFlag(char)
@@ -1613,6 +1777,20 @@ local function getTargetPart(char, mode)
     return parts[math.random(1, #parts)]
 end
 
+local function getMobileAimPoint()
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    local home = playerGui and playerGui:FindFirstChild("Home")
+    local hud = home and home:FindFirstChild("hud")
+    local mobileFrame = hud and hud:FindFirstChild("MobileGunFrame")
+    local cursor = mobileFrame and mobileFrame:FindFirstChild("MobileCursor")
+    if cursor and cursor:IsA("GuiObject") then
+        local pos = cursor.Position
+        local inset = GuiService:GetGuiInset()
+        return pos.X.Offset + inset.X, pos.Y.Offset + inset.Y
+    end
+    return nil, nil
+end
+
 local function getAimRay()
     local cam = Workspace.CurrentCamera
     if not cam then
@@ -1621,7 +1799,13 @@ local function getAimRay()
 
     local viewport = cam.ViewportSize
     local x, y
-    if IS_MOBILE or UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+    if IS_MOBILE then
+        x, y = getMobileAimPoint()
+        if not x or not y then
+            x = viewport.X * 0.5
+            y = viewport.Y * 0.5
+        end
+    elseif UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
         x = viewport.X * 0.5
         y = viewport.Y * 0.5
     else
@@ -1737,8 +1921,8 @@ local function makeMissShot(origin, targetPart, missMode, originalShot)
     -- up = right × dir
     local upx, upy, upz = ry * uz - rz * uy, rz * ux - rx * uz, rx * uy - ry * ux
 
-    local lateral = math.clamp(dist * 0.02, 2.0, 3.5)
-    local overshoot = math.clamp(dist * 0.10, 5, 14)
+    local lateral = math.clamp(dist * 0.04, 5.0, 7.5)
+    local overshoot = math.clamp(dist * 0.12, 6, 16)
     local side = (math.random() < 0.5) and -1 or 1
     local vertical = (math.random() * 2 - 1) * lateral * 0.25
     local along = dist + overshoot
@@ -1782,7 +1966,7 @@ local function buildPendingShot(state, muzzlePos, originalLookAt)
     end
 
     local targetPos = part.Position
-    local isHit = (math.random() * 100) >= state.MissChance
+    local isHit = (math.random() * 100) >= getEffectiveMissChance(state)
     local pending
 
     if isHit then
@@ -1882,7 +2066,7 @@ local function redirectItems(items, state)
     end
 
     local targetPos = part.Position
-    local isHit = (math.random() * 100) >= state.MissChance
+    local isHit = (math.random() * 100) >= getEffectiveMissChance(state)
     local newItems = {}
 
     for i = 1, #items do
@@ -2315,14 +2499,12 @@ local ITEM_DEFS = {
     { id = "FAL", key = "it_fal", group = "weapons" },
     { id = "M700", key = "it_m700", group = "weapons" },
     { id = "Revolver", key = "it_revolver", group = "weapons" },
-    { id = "M9", key = "it_m9", group = "pistol" },
     { id = "Riot Shield", key = "it_shield", group = "shield" },
-    { id = "Key card", key = "it_keycard", group = "key" },
-    { id = "Taser", key = "it_taser", group = "taser" },
-    { id = "Handcuffs", key = "it_handcuffs", group = "taser" },
     { id = "Crude Knife", key = "it_knife", group = "melee" },
     { id = "Hammer", key = "it_hammer", group = "melee" },
     { id = "C4 Explosive", key = "it_c4", group = "c4" },
+    { id = "Food", key = "it_food", group = "food" },
+    { id = "Soda", key = "it_soda", group = "food" },
 }
 
 local function optionMatches(value, key)
@@ -2354,6 +2536,34 @@ local function findItemDefByLabel(label)
     end
     for _, pack in pairs(Locales) do
         for _, def in ipairs(ITEM_DEFS) do
+            if pack[def.key] == label then
+                return def
+            end
+        end
+    end
+    return nil
+end
+
+local MISS_WEAPON_DEFS = {
+    { id = "Taser", key = "it_taser" },
+    { id = "M9", key = "it_m9" },
+    { id = "MP5", key = "it_mp5" },
+    { id = "Remington 870", key = "it_remington" },
+    { id = "AK-47", key = "it_ak" },
+    { id = "M4A1", key = "it_m4" },
+    { id = "FAL", key = "it_fal" },
+    { id = "M700", key = "it_m700" },
+    { id = "Revolver", key = "it_revolver" },
+}
+
+local function findMissWeaponByLabel(label)
+    for _, def in ipairs(MISS_WEAPON_DEFS) do
+        if label == def.id or label == L(def.key) then
+            return def
+        end
+    end
+    for _, pack in pairs(Locales) do
+        for _, def in ipairs(MISS_WEAPON_DEFS) do
             if pack[def.key] == label then
                 return def
             end
@@ -2395,20 +2605,172 @@ local function hasItem(itemName)
     if itemName == "C4 Explosive" and inv["C4"] then
         return true
     end
+    if itemName == "Food" and (inv["Breakfast"] or inv["Lunch"] or inv["Dinner"]) then
+        return true
+    end
     return false
 end
 
-local function findMapItem(itemName)
+local MEAL_NAMES = { Breakfast = true, Lunch = true, Dinner = true }
+
+local function matchesItemName(name, itemName)
+    if name == itemName then
+        return true
+    end
+    return itemName == "Food" and MEAL_NAMES[name] == true
+end
+
+local WEAPON_TEAM = {
+    ["MP5"] = "Guards",
+    ["M4A1"] = "Guards",
+    ["Riot Shield"] = "Guards",
+    ["M9"] = "Guards",
+    ["AK-47"] = "Criminals",
+    ["FAL"] = "Criminals",
+    ["C4 Explosive"] = "Criminals",
+    ["Remington 870"] = "Both",
+    ["M700"] = "Both",
+    ["Revolver"] = "Both",
+}
+
+local function teamAllowsItem(itemName)
+    local required = WEAPON_TEAM[itemName]
+    if not required then
+        return true
+    end
+    local team = LocalPlayer.Team
+    local teamName = team and team.Name
+    if required == "Both" then
+        return teamName == "Guards" or teamName == "Criminals"
+    end
+    return teamName == required
+end
+
+local GAMEPASS_IDS = {
+    ["Riot Police"] = { 643697197, 96651 },
+    ["Mafia"] = { 1443271 },
+    ["Sniper"] = { 699360089 },
+}
+
+local gamepassOwnedCache = {}
+
+local function ownsGamepass(passName)
+    if not passName then
+        return true
+    end
+    local cached = gamepassOwnedCache[passName]
+    if cached ~= nil then
+        return cached
+    end
+    local ids = GAMEPASS_IDS[passName]
+    local owned = false
+    if ids then
+        for _, id in ipairs(ids) do
+            local ok, res = pcall(function()
+                return MarketplaceService:UserOwnsGamePassAsync(LocalPlayer.UserId, id)
+            end)
+            if ok and res then
+                owned = true
+                break
+            end
+        end
+    else
+        owned = true
+    end
+    gamepassOwnedCache[passName] = owned
+    return owned
+end
+
+local function itemRequiredGamepass(itemName)
+    local root = Workspace:FindFirstChild("Prison_ITEMS")
+    local giverFolder = root and root:FindFirstChild("giver")
+    if giverFolder then
+        for _, model in ipairs(giverFolder:GetChildren()) do
+            if matchesItemName(model.Name, itemName) then
+                local required = model:GetAttribute("RequiredGamepass")
+                if required then
+                    return required
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function giverTeamAllowed(inst)
+    local myTeam = LocalPlayer.Team
+    if not myTeam then
+        return true
+    end
+    local hasTeamTag = false
+    for _, tag in ipairs(CollectionService:GetTags(inst)) do
+        if tag == "Team_Any" or tag == "Team_" .. myTeam.Name then
+            return true
+        end
+        if string.sub(tag, 1, 5) == "Team_" then
+            hasTeamTag = true
+        end
+    end
+    return not hasTeamTag
+end
+
+local function findMapItem(itemName, maxDistance)
+    if not teamAllowsItem(itemName) then
+        return nil
+    end
+    local requiredPass = itemRequiredGamepass(itemName)
+    if requiredPass and not ownsGamepass(requiredPass) then
+        return nil
+    end
+
+    local _, _, myHRP = getMyCharacter()
+    local myPos = myHRP and myHRP.Position
+    local best = nil
+    local bestDist = math.huge
+
+    local function nearestPickupPart(inst)
+        local bestPart, bestPartDist = nil, math.huge
+        local fallback, fallbackDist = nil, math.huge
+        for _, d in ipairs(inst:GetDescendants()) do
+            if d:IsA("BasePart") then
+                local dist = myPos and (d.Position - myPos).Magnitude or 0
+                if dist < fallbackDist then
+                    fallback, fallbackDist = d, dist
+                end
+                if d.Name == "ITEMPICKUP" and dist < bestPartDist then
+                    bestPart, bestPartDist = d, dist
+                end
+            end
+        end
+        return bestPart or fallback
+    end
+
+    local function consider(candidate)
+        if not candidate or not candidate.part or not candidate.part.Parent then
+            return
+        end
+        if candidate.object and not giverTeamAllowed(candidate.object) then
+            return
+        end
+        local dist = myPos and (candidate.part.Position - myPos).Magnitude or 0
+        if maxDistance and dist > maxDistance then
+            return
+        end
+        if dist < bestDist then
+            best = candidate
+            bestDist = dist
+        end
+    end
+
     for _, tag in ipairs({ "TouchGiver", "Giver" }) do
-        local tagged = CollectionService:GetTagged(tag)
-        for _, inst in ipairs(tagged) do
-            if inst:GetAttribute("ToolName") == itemName then
-                return {
+        for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+            if matchesItemName(inst:GetAttribute("ToolName"), itemName) then
+                consider({
                     kind = "giver",
                     object = inst,
-                    part = inst:FindFirstChildWhichIsA("BasePart", true),
+                    part = nearestPickupPart(inst),
                     tag = tag,
-                }
+                })
             end
         end
     end
@@ -2419,15 +2781,12 @@ local function findMapItem(itemName)
             local folder = root:FindFirstChild(folderName)
             if folder then
                 for _, model in ipairs(folder:GetChildren()) do
-                    if model.Name == itemName then
-                        local part = model:FindFirstChild("ITEMPICKUP") or model:FindFirstChildWhichIsA("BasePart", true)
-                        if part then
-                            return {
-                                kind = "item",
-                                object = model,
-                                part = part,
-                            }
-                        end
+                    if matchesItemName(model.Name, itemName) then
+                        consider({
+                            kind = "item",
+                            object = model,
+                            part = nearestPickupPart(model),
+                        })
                     end
                 end
             end
@@ -2435,19 +2794,28 @@ local function findMapItem(itemName)
     end
 
     for _, child in ipairs(Workspace:GetChildren()) do
-        if child:IsA("Tool") and child.Name == itemName and not Players:GetPlayerFromCharacter(child.Parent) then
-            local handle = child:FindFirstChild("Handle") or child:FindFirstChildWhichIsA("BasePart", true)
-            if handle then
-                return {
-                    kind = "tool",
-                    object = child,
-                    part = handle,
-                }
-            end
+        if child:IsA("Tool") and matchesItemName(child.Name, itemName) and not Players:GetPlayerFromCharacter(child.Parent) then
+            consider({
+                kind = "tool",
+                object = child,
+                part = child:FindFirstChild("Handle") or child:FindFirstChildWhichIsA("BasePart", true),
+            })
         end
     end
 
-    return nil
+    if itemName == "Soda" then
+        local vm = Workspace:FindFirstChild("vending machine")
+        local button = vm and vm:FindFirstChild("Soda")
+        if button and button:IsA("BasePart") and CollectionService:HasTag(button, "VendingMachineButton") then
+            consider({
+                kind = "vending",
+                object = button,
+                part = button,
+            })
+        end
+    end
+
+    return best
 end
 
 local function tryPickupItem(itemName)
@@ -2467,6 +2835,16 @@ local function tryPickupItem(itemName)
     end
 
     if found.kind == "item" then
+        if InteractWithItem and InteractWithItem:IsA("RemoteFunction") then
+            local ok, res = pcall(function()
+                return InteractWithItem:InvokeServer(found.part)
+            end)
+            return ok, ok and res or tostring(res)
+        end
+        return false, "no_interact_remote"
+    end
+
+    if found.kind == "vending" then
         if InteractWithItem and InteractWithItem:IsA("RemoteFunction") then
             local ok, res = pcall(function()
                 return InteractWithItem:InvokeServer(found.part)
@@ -2510,6 +2888,58 @@ local function notifyItem(titleKey, contentKey, ...)
     })
 end
 
+local pickupBusy = false
+
+local function pickupItemSilently(itemName)
+    if hasItem(itemName) then
+        return true, "have"
+    end
+
+    local found = findMapItem(itemName)
+    if not found then
+        return false, "not_found"
+    end
+
+    local char, _, hrp = getMyCharacter()
+    if not char or not hrp then
+        return false, "no_char"
+    end
+    if char:FindFirstChildOfClass("ForceField") then
+        return false, "forcefield"
+    end
+
+    local saved = char:GetPivot()
+    local dest = found.part.Position + Vector3.new(0, -9.5, 0)
+    local okTp = pcall(function()
+        char:PivotTo(CFrame.new(dest))
+    end)
+    if not okTp then
+        return false, "tp_failed"
+    end
+
+    task.wait(0.22)
+    local ok, res = tryPickupItem(itemName)
+    task.wait(0.08)
+
+    if LocalPlayer.Character == char and char.Parent then
+        pcall(function()
+            char:PivotTo(saved)
+        end)
+    end
+
+    local deadline = os.clock() + 0.8
+    local got = false
+    while os.clock() < deadline do
+        if hasItem(itemName) then
+            got = true
+            break
+        end
+        task.wait(0.05)
+    end
+
+    return got or ok, got and "got" or res
+end
+
 local function takeSelectedItem(showNotify)
     local itemId = State.SelectedItem
     if not itemId then
@@ -2531,10 +2961,14 @@ local function takeSelectedItem(showNotify)
         return
     end
 
-    local ok = tryPickupItem(itemId)
-    if showNotify then
-        task.spawn(function()
-            task.wait(0.6)
+    task.spawn(function()
+        while pickupBusy do
+            task.wait(0.1)
+        end
+        pickupBusy = true
+        local ok, res = pcall(pickupItemSilently, itemId)
+        pickupBusy = false
+        if showNotify then
             if hasItem(itemId) then
                 notifyItem("ni_got_t", "ni_got_c", itemDisplayName(itemId))
             elseif ok then
@@ -2542,8 +2976,8 @@ local function takeSelectedItem(showNotify)
             else
                 notifyItem("ni_failed_t", "ni_failed_c")
             end
-        end)
-    end
+        end
+    end)
 end
 
 local function getAutoPickupNames()
@@ -2556,19 +2990,17 @@ local function getAutoPickupNames()
         end
     end
 
-    if State.AutoSelected then
+    if State.AutoSelected and State.SelectedItem and teamAllowsItem(State.SelectedItem) then
         add(State.SelectedItem)
     end
 
     for _, def in ipairs(ITEM_DEFS) do
         local enabled = (def.group == "weapons" and State.AutoWeapons)
-            or (def.group == "key" and State.AutoKeycard)
-            or (def.group == "pistol" and State.AutoPistol)
-            or (def.group == "taser" and State.AutoTaser)
             or (def.group == "melee" and State.AutoMelee)
             or (def.group == "shield" and State.AutoShield)
             or (def.group == "c4" and State.AutoC4)
-        if enabled then
+            or (def.group == "food" and State.AutoFood)
+        if enabled and teamAllowsItem(def.id) then
             add(def.id)
         end
     end
@@ -2580,33 +3012,69 @@ local autoPickupAccum = 0
 local autoPickupLast = {}
 
 local function updateAutoPickup(dt)
-    local anyEnabled = State.AutoSelected or State.AutoWeapons or State.AutoKeycard or State.AutoPistol
-        or State.AutoTaser or State.AutoMelee or State.AutoShield or State.AutoC4
+    local anyEnabled = State.AutoSelected or State.AutoWeapons
+        or State.AutoMelee or State.AutoShield or State.AutoC4 or State.AutoFood
     if not anyEnabled then
         autoPickupAccum = 0
         return
     end
+    if pickupBusy then
+        return
+    end
 
     autoPickupAccum = autoPickupAccum + dt
-    local interval = IS_MOBILE and 1.2 or 0.7
+    local interval = IS_MOBILE and 0.8 or 0.5
     if autoPickupAccum < interval then
         return
     end
     autoPickupAccum = 0
 
+    local myChar = getMyCharacter()
+    if not myChar or myChar:FindFirstChildOfClass("ForceField") then
+        return
+    end
+
     local now = os.clock()
     local inv = getLocalInventory()
+    local todo = {}
     for _, itemId in ipairs(getAutoPickupNames()) do
-        if not inv[itemId] and (autoPickupLast[itemId] or 0) + 2 <= now then
-            if findMapItem(itemId) then
-                autoPickupLast[itemId] = now
-                task.spawn(function()
-                    tryPickupItem(itemId)
-                end)
-            end
+        if not inv[itemId] and (autoPickupLast[itemId] or 0) + 1 <= now then
+            table.insert(todo, itemId)
         end
     end
+    if #todo == 0 then
+        return
+    end
+
+    pickupBusy = true
+    task.spawn(function()
+        local okAll, errAll = pcall(function()
+            for _, itemId in ipairs(todo) do
+                if not hasItem(itemId) then
+                    local passName = itemRequiredGamepass(itemId)
+                    if passName and not ownsGamepass(passName) then
+                        autoPickupLast[itemId] = math.huge
+                    else
+                        autoPickupLast[itemId] = os.clock()
+                        local ok, res = pcall(pickupItemSilently, itemId)
+                        if not ok then
+                            G.__PLSafeLastError = "pickup: " .. tostring(res)
+                        end
+                    end
+                end
+            end
+        end)
+        pickupBusy = false
+        if not okAll then
+            G.__PLSafeLastError = "pickup: " .. tostring(errAll)
+        end
+    end)
 end
+
+LocalPlayer.CharacterAdded:Connect(function()
+    autoPickupAccum = 0
+    autoPickupLast = {}
+end)
 
 local Window = Rayfield:CreateWindow({
     Name = "Nexus Hub",
@@ -2670,6 +3138,44 @@ aimTab:CreateParagraph({
     Content = L("p_miss_c"),
 })
 
+aimTab:CreateParagraph({
+    Title = L("p_miss_exc_t"),
+    Content = L("p_miss_exc_c"),
+})
+
+local missWeaponOptions = { L("opt_miss_none") }
+for _, def in ipairs(MISS_WEAPON_DEFS) do
+    table.insert(missWeaponOptions, L(def.key))
+end
+
+aimTab:CreateDropdown({
+    Name = L("dd_miss_weapon"),
+    Options = missWeaponOptions,
+    CurrentOption = { L("opt_miss_none") },
+    Flag = "AimMissWeapon",
+    Callback = function(option)
+        local value = type(option) == "table" and option[1] or option
+        if not value or optionMatches(value, "opt_miss_none") then
+            State.MissWeapon = nil
+            return
+        end
+        local def = findMissWeaponByLabel(value)
+        State.MissWeapon = def and def.id or nil
+    end,
+})
+
+aimTab:CreateSlider({
+    Name = L("sl_weapon_miss"),
+    Range = { 0, 100 },
+    Increment = 5,
+    Suffix = "%",
+    CurrentValue = 0,
+    Flag = "AimWeaponMissChance",
+    Callback = function(value)
+        State.MissWeaponChance = value
+    end,
+})
+
 aimTab:CreateSlider({
     Name = L("sl_dist"),
     Range = { 50, 5000 },
@@ -2685,7 +3191,7 @@ aimTab:CreateSlider({
 aimTab:CreateDropdown({
     Name = L("dd_target"),
     Options = { L("opt_nearest"), L("opt_crosshair") },
-    CurrentOption = { L("opt_nearest") },
+    CurrentOption = { L(IS_MOBILE and "opt_crosshair" or "opt_nearest") },
     Flag = "AimTargetMode",
     Callback = function(option)
         local value = type(option) == "table" and option[1] or option
@@ -2861,33 +3367,6 @@ itemsTab:CreateToggle({
 })
 
 itemsTab:CreateToggle({
-    Name = L("tog_auto_key"),
-    CurrentValue = false,
-    Flag = "ItemAutoKeycard",
-    Callback = function(value)
-        State.AutoKeycard = value
-    end,
-})
-
-itemsTab:CreateToggle({
-    Name = L("tog_auto_pistol"),
-    CurrentValue = false,
-    Flag = "ItemAutoPistol",
-    Callback = function(value)
-        State.AutoPistol = value
-    end,
-})
-
-itemsTab:CreateToggle({
-    Name = L("tog_auto_taser"),
-    CurrentValue = false,
-    Flag = "ItemAutoTaser",
-    Callback = function(value)
-        State.AutoTaser = value
-    end,
-})
-
-itemsTab:CreateToggle({
     Name = L("tog_auto_melee"),
     CurrentValue = false,
     Flag = "ItemAutoMelee",
@@ -2911,6 +3390,15 @@ itemsTab:CreateToggle({
     Flag = "ItemAutoC4",
     Callback = function(value)
         State.AutoC4 = value
+    end,
+})
+
+itemsTab:CreateToggle({
+    Name = L("tog_auto_food"),
+    CurrentValue = false,
+    Flag = "ItemAutoFood",
+    Callback = function(value)
+        State.AutoFood = value
     end,
 })
 
