@@ -29,6 +29,7 @@ local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 local IS_MOBILE = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -47,11 +48,16 @@ local Locales = {
         sl_miss = "Miss chance",
         p_miss_t = "Miss chance",
         p_miss_c = "0% — always hit. 100% — always miss: the bullet still flies toward the enemy and passes beside/past him.",
-        dd_miss_weapon = "Weapon exception",
+        dd_miss_weapon = "Exception",
+        dd_miss_add = "Add weapon exception",
+        opt_miss_add = "Add weapon...",
+        btn_miss_remove = "Remove exception",
+        lbl_miss_list = "Exceptions",
+        lbl_miss_none = "none",
         opt_miss_none = "No exception",
         sl_weapon_miss = "Weapon miss chance",
         p_miss_exc_t = "Per-weapon miss chance",
-        p_miss_exc_c = "Pick a weapon and set its own miss chance. Other weapons use the global value.",
+        p_miss_exc_c = "Choose a weapon in the list to add an exception, select it to set its own miss chance, or delete it. Other weapons use the global value.",
         sl_dist = "Max distance",
         dd_target = "Target mode",
         opt_nearest = "Nearest enemy",
@@ -121,11 +127,16 @@ local Locales = {
         sl_miss = "Шанс промаха",
         p_miss_t = "Шанс промаха",
         p_miss_c = "0% — всегда в цель. 100% — всегда мимо: пуля всё равно летит в сторону врага и проходит рядом/мимо него.",
-        dd_miss_weapon = "Оружие-исключение",
+        dd_miss_weapon = "Исключение",
+        dd_miss_add = "Добавить оружие-исключение",
+        opt_miss_add = "Добавить оружие...",
+        btn_miss_remove = "Удалить исключение",
+        lbl_miss_list = "Исключения",
+        lbl_miss_none = "нет",
         opt_miss_none = "Нет исключения",
         sl_weapon_miss = "Личный шанс промаха",
         p_miss_exc_t = "Личный шанс для оружия",
-        p_miss_exc_c = "Выбери оружие и задай ему личный шанс промаха. Остальные используют общее значение.",
+        p_miss_exc_c = "Выбери оружие в списке, чтобы добавить исключение, выбери его для личного шанса промаха или удали. Остальные используют общее значение.",
         sl_dist = "Макс. дистанция",
         dd_target = "Режим цели",
         opt_nearest = "Ближайший враг",
@@ -195,11 +206,16 @@ local Locales = {
         sl_miss = "Probabilidad de fallo",
         p_miss_t = "Probabilidad de fallo",
         p_miss_c = "0% — siempre acierta. 100% — siempre falla: la bala sigue yendo hacia el enemigo y pasa a su lado.",
-        dd_miss_weapon = "Arma de excepción",
+        dd_miss_weapon = "Excepción",
+        dd_miss_add = "Añadir arma de excepción",
+        opt_miss_add = "Añadir arma...",
+        btn_miss_remove = "Borrar excepción",
+        lbl_miss_list = "Excepciones",
+        lbl_miss_none = "ninguna",
         opt_miss_none = "Sin excepción",
         sl_weapon_miss = "Fallo del arma",
         p_miss_exc_t = "Fallo por arma",
-        p_miss_exc_c = "Elige un arma y ponle su propio porcentaje de fallo. Las demás usan el valor global.",
+        p_miss_exc_c = "Elige un arma en la lista para añadir una excepción, selecciónala para su propio fallo o bórrala. Las demás usan el valor global.",
         sl_dist = "Distancia máx.",
         dd_target = "Modo de objetivo",
         opt_nearest = "Enemigo más cercano",
@@ -269,11 +285,16 @@ local Locales = {
         sl_miss = "Chance de erro",
         p_miss_t = "Chance de erro",
         p_miss_c = "0% — sempre acerta. 100% — sempre erra: a bala ainda vai em direção ao inimigo e passa ao lado dele.",
-        dd_miss_weapon = "Arma de exceção",
+        dd_miss_weapon = "Exceção",
+        dd_miss_add = "Adicionar arma de exceção",
+        opt_miss_add = "Adicionar arma...",
+        btn_miss_remove = "Remover exceção",
+        lbl_miss_list = "Exceções",
+        lbl_miss_none = "nenhuma",
         opt_miss_none = "Sem exceção",
         sl_weapon_miss = "Erro da arma",
         p_miss_exc_t = "Erro por arma",
-        p_miss_exc_c = "Escolha uma arma e defina o erro só dela. As outras usam o valor global.",
+        p_miss_exc_c = "Escolha uma arma na lista para adicionar uma exceção, selecione-a para o erro próprio ou remova. As outras usam o valor global.",
         sl_dist = "Distância máx.",
         dd_target = "Modo de alvo",
         opt_nearest = "Inimigo mais próximo",
@@ -343,11 +364,16 @@ local Locales = {
         sl_miss = "Chance de rater",
         p_miss_t = "Chance de rater",
         p_miss_c = "0% — touche toujours. 100% — rate toujours : la balle va quand même vers l'ennemi et passe à côté.",
-        dd_miss_weapon = "Arme exception",
+        dd_miss_weapon = "Exception",
+        dd_miss_add = "Ajouter une arme exception",
+        opt_miss_add = "Ajouter une arme...",
+        btn_miss_remove = "Supprimer l'exception",
+        lbl_miss_list = "Exceptions",
+        lbl_miss_none = "aucune",
         opt_miss_none = "Aucune exception",
         sl_weapon_miss = "Chance de rater de l'arme",
         p_miss_exc_t = "Chance de rater par arme",
-        p_miss_exc_c = "Choisis une arme et donne-lui sa propre chance de rater. Les autres utilisent la valeur globale.",
+        p_miss_exc_c = "Choisis une arme dans la liste pour ajouter une exception, sélectionne-la pour sa propre chance de rater ou supprime-la. Les autres utilisent la valeur globale.",
         sl_dist = "Distance max",
         dd_target = "Mode de cible",
         opt_nearest = "Ennemi le plus proche",
@@ -417,11 +443,16 @@ local Locales = {
         sl_miss = "Fehlschusschance",
         p_miss_t = "Fehlschusschance",
         p_miss_c = "0% — trifft immer. 100% — verfehlt immer: die Kugel fliegt trotzdem zum Gegner und zieht knapp vorbei.",
-        dd_miss_weapon = "Waffen-Ausnahme",
+        dd_miss_weapon = "Ausnahme",
+        dd_miss_add = "Waffen-Ausnahme hinzufügen",
+        opt_miss_add = "Waffe hinzufügen...",
+        btn_miss_remove = "Ausnahme löschen",
+        lbl_miss_list = "Ausnahmen",
+        lbl_miss_none = "keine",
         opt_miss_none = "Keine Ausnahme",
         sl_weapon_miss = "Waffen-Fehlschusschance",
         p_miss_exc_t = "Fehlschusschance pro Waffe",
-        p_miss_exc_c = "Wähle eine Waffe und stelle ihre eigene Fehlschusschance ein. Andere nutzen den globalen Wert.",
+        p_miss_exc_c = "Wähle eine Waffe aus der Liste, um eine Ausnahme hinzuzufügen, wähle sie für ihre eigene Fehlschusschance oder lösche sie. Andere nutzen den globalen Wert.",
         sl_dist = "Max. Distanz",
         dd_target = "Zielmodus",
         opt_nearest = "Nächster Gegner",
@@ -491,11 +522,16 @@ local Locales = {
         sl_miss = "Probabilità di mancare",
         p_miss_t = "Probabilità di mancare",
         p_miss_c = "0% — colpisce sempre. 100% — manca sempre: il proiettile va comunque verso il nemico e gli passa accanto.",
-        dd_miss_weapon = "Arma eccezione",
+        dd_miss_weapon = "Eccezione",
+        dd_miss_add = "Aggiungi arma eccezione",
+        opt_miss_add = "Aggiungi arma...",
+        btn_miss_remove = "Rimuovi eccezione",
+        lbl_miss_list = "Eccezioni",
+        lbl_miss_none = "nessuna",
         opt_miss_none = "Nessuna eccezione",
         sl_weapon_miss = "Errore dell'arma",
         p_miss_exc_t = "Errore per arma",
-        p_miss_exc_c = "Scegli un'arma e impostale il suo tasso di errore. Le altre usano il valore globale.",
+        p_miss_exc_c = "Scegli un'arma dalla lista per aggiungere un'eccezione, selezionala per il suo errore o eliminala. Le altre usano il valore globale.",
         sl_dist = "Distanza max",
         dd_target = "Modalità bersaglio",
         opt_nearest = "Nemico più vicino",
@@ -565,11 +601,16 @@ local Locales = {
         sl_miss = "Kaçırma şansı",
         p_miss_t = "Kaçırma şansı",
         p_miss_c = "0% — her zaman isabet. 100% — her zaman ıskalar: mermi yine düşmana doğru gider ve yanından geçer.",
-        dd_miss_weapon = "İstisna silah",
+        dd_miss_weapon = "İstisna",
+        dd_miss_add = "İstisna silah ekle",
+        opt_miss_add = "Silah ekle...",
+        btn_miss_remove = "İstisnayı sil",
+        lbl_miss_list = "İstisnalar",
+        lbl_miss_none = "yok",
         opt_miss_none = "İstisna yok",
         sl_weapon_miss = "Silah kaçırma şansı",
         p_miss_exc_t = "Silaha özel kaçırma şansı",
-        p_miss_exc_c = "Bir silah seç ve ona özel kaçırma oranını ayarla. Diğerleri genel değeri kullanır.",
+        p_miss_exc_c = "İstisna eklemek için listeden bir silah seç, kendi kaçırma oranı için seç veya sil. Diğerleri genel değeri kullanır.",
         sl_dist = "Maks. mesafe",
         dd_target = "Hedef modu",
         opt_nearest = "En yakın düşman",
@@ -639,11 +680,16 @@ local Locales = {
         sl_miss = "نسبة الخطأ",
         p_miss_t = "نسبة الخطأ",
         p_miss_c = "0% — إصابة دائمة. 100% — خطأ دائم: الرصاصة تتجه نحو العدو وتمر بجانبه.",
-        dd_miss_weapon = "سلاح استثناء",
+        dd_miss_weapon = "استثناء",
+        dd_miss_add = "إضافة سلاح استثناء",
+        opt_miss_add = "إضافة سلاح...",
+        btn_miss_remove = "حذف الاستثناء",
+        lbl_miss_list = "الاستثناءات",
+        lbl_miss_none = "لا يوجد",
         opt_miss_none = "بدون استثناء",
         sl_weapon_miss = "نسبة خطأ السلاح",
         p_miss_exc_t = "نسبة خطأ لكل سلاح",
-        p_miss_exc_c = "اختر سلاحاً وحدد نسبة الخطأ الخاصة به. البقية تستخدم القيمة العامة.",
+        p_miss_exc_c = "اختر سلاحاً من القائمة لإضافة استثناء، ثم اختره لتحديد نسبة خطأ خاصة به أو احذفه. البقية تستخدم القيمة العامة.",
         sl_dist = "أقصى مسافة",
         dd_target = "وضع الهدف",
         opt_nearest = "أقرب عدو",
@@ -713,11 +759,16 @@ local Locales = {
         sl_miss = "मिस होने का मौका",
         p_miss_t = "मिस होने का मौका",
         p_miss_c = "0% — हमेशा हिट। 100% — हमेशा मिस: गोली फिर भी दुश्मन की ओर जाती है और उसके पास से निकल जाती है।",
-        dd_miss_weapon = "हथियार अपवाद",
+        dd_miss_weapon = "अपवाद",
+        dd_miss_add = "हथियार अपवाद जोड़ें",
+        opt_miss_add = "हथियार जोड़ें...",
+        btn_miss_remove = "अपवाद हटाएं",
+        lbl_miss_list = "अपवाद",
+        lbl_miss_none = "कोई नहीं",
         opt_miss_none = "कोई अपवाद नहीं",
         sl_weapon_miss = "हथियार मिस चांस",
         p_miss_exc_t = "हथियार के अनुसार मिस चांस",
-        p_miss_exc_c = "एक हथियार चुनें और उसका अपना मिस प्रतिशत सेट करें। बाकी वैश्विक मान का उपयोग करेंगे।",
+        p_miss_exc_c = "सूची से हथियार चुनकर अपवाद जोड़ें, उसे चुनकर उसका मिस प्रतिशत सेट करें या हटाएं। बाकी वैश्विक मान का उपयोग करेंगे।",
         sl_dist = "अधिकतम दूरी",
         dd_target = "टारगेट मोड",
         opt_nearest = "निकटतम दुश्मन",
@@ -787,11 +838,16 @@ local Locales = {
         sl_miss = "Peluang meleset",
         p_miss_t = "Peluang meleset",
         p_miss_c = "0% — selalu kena. 100% — selalu meleset: peluru tetap menuju musuh dan lewat di sampingnya.",
-        dd_miss_weapon = "Pengecualian senjata",
+        dd_miss_weapon = "Pengecualian",
+        dd_miss_add = "Tambah senjata pengecualian",
+        opt_miss_add = "Tambah senjata...",
+        btn_miss_remove = "Hapus pengecualian",
+        lbl_miss_list = "Pengecualian",
+        lbl_miss_none = "tidak ada",
         opt_miss_none = "Tanpa pengecualian",
         sl_weapon_miss = "Peluang meleset senjata",
         p_miss_exc_t = "Peluang meleset per senjata",
-        p_miss_exc_c = "Pilih senjata dan atur peluang melesetnya sendiri. Senjata lain memakai nilai global.",
+        p_miss_exc_c = "Pilih senjata dari daftar untuk menambah pengecualian, pilih untuk peluang melesetnya sendiri, atau hapus. Senjata lain memakai nilai global.",
         sl_dist = "Jarak maks",
         dd_target = "Mode target",
         opt_nearest = "Musuh terdekat",
@@ -861,11 +917,16 @@ local Locales = {
         sl_miss = "Tỷ lệ trượt",
         p_miss_t = "Tỷ lệ trượt",
         p_miss_c = "0% — luôn trúng. 100% — luôn trượt: đạn vẫn bay về phía địch và lướt qua bên cạnh.",
-        dd_miss_weapon = "Vũ khí ngoại lệ",
+        dd_miss_weapon = "Ngoại lệ",
+        dd_miss_add = "Thêm vũ khí ngoại lệ",
+        opt_miss_add = "Thêm vũ khí...",
+        btn_miss_remove = "Xóa ngoại lệ",
+        lbl_miss_list = "Ngoại lệ",
+        lbl_miss_none = "không có",
         opt_miss_none = "Không có ngoại lệ",
         sl_weapon_miss = "Tỷ lệ trượt của vũ khí",
         p_miss_exc_t = "Tỷ lệ trượt riêng cho vũ khí",
-        p_miss_exc_c = "Chọn một vũ khí và đặt tỷ lệ trượt riêng cho nó. Các vũ khí khác dùng giá trị chung.",
+        p_miss_exc_c = "Chọn vũ khí trong danh sách để thêm ngoại lệ, chọn để đặt tỷ lệ trượt riêng hoặc xóa. Các vũ khí khác dùng giá trị chung.",
         sl_dist = "Khoảng cách tối đa",
         dd_target = "Chế độ mục tiêu",
         opt_nearest = "Kẻ địch gần nhất",
@@ -935,11 +996,16 @@ local Locales = {
         sl_miss = "โอกาสพลาด",
         p_miss_t = "โอกาสพลาด",
         p_miss_c = "0% — ยิงโดนเสมอ 100% — พลาดเสมอ: กระสุนยังวิ่งไปทางศัตรูและผ่านข้างๆ",
-        dd_miss_weapon = "อาวุธข้อยกเว้น",
+        dd_miss_weapon = "ข้อยกเว้น",
+        dd_miss_add = "เพิ่มอาวุธข้อยกเว้น",
+        opt_miss_add = "เพิ่มอาวุธ...",
+        btn_miss_remove = "ลบข้อยกเว้น",
+        lbl_miss_list = "ข้อยกเว้น",
+        lbl_miss_none = "ไม่มี",
         opt_miss_none = "ไม่มีข้อยกเว้น",
         sl_weapon_miss = "โอกาสพลาดของอาวุธ",
         p_miss_exc_t = "โอกาสพลาดแยกตามอาวุธ",
-        p_miss_exc_c = "เลือกอาวุธและตั้งโอกาสพลาดของมันเอง อาวุธอื่นใช้ค่าทั่วไป",
+        p_miss_exc_c = "เลือกอาวุธจากรายการเพื่อเพิ่มข้อยกเว้น เลือกเพื่อตั้งโอกาสพลาดของมันเอง หรือลบ อาวุธอื่นใช้ค่าทั่วไป",
         sl_dist = "ระยะสูงสุด",
         dd_target = "โหมดเป้าหมาย",
         opt_nearest = "ศัตรูที่ใกล้ที่สุด",
@@ -1009,11 +1075,16 @@ local Locales = {
         sl_miss = "外れる確率",
         p_miss_t = "外れる確率",
         p_miss_c = "0% — 必ず命中。100% — 必ず外れる：弾は敵の方向へ飛び、横を通過します。",
-        dd_miss_weapon = "例外の武器",
+        dd_miss_weapon = "例外",
+        dd_miss_add = "例外の武器を追加",
+        opt_miss_add = "武器を追加...",
+        btn_miss_remove = "例外を削除",
+        lbl_miss_list = "例外",
+        lbl_miss_none = "なし",
         opt_miss_none = "例外なし",
         sl_weapon_miss = "武器の外れ確率",
         p_miss_exc_t = "武器ごとの外れ確率",
-        p_miss_exc_c = "武器を選び、その武器専用の外れ確率を設定します。他の武器は全体の値を使います。",
+        p_miss_exc_c = "リストから武器を選んで例外を追加し、選んで専用の外れ確率を設定するか削除します。他の武器は全体の値を使います。",
         sl_dist = "最大距離",
         dd_target = "ターゲットモード",
         opt_nearest = "最も近い敵",
@@ -1083,11 +1154,16 @@ local Locales = {
         sl_miss = "빗나갈 확률",
         p_miss_t = "빗나갈 확률",
         p_miss_c = "0% — 항상 명중. 100% — 항상 빗나감: 총알은 적 쪽으로 날아가 옆을 스칩니다.",
-        dd_miss_weapon = "예외 무기",
+        dd_miss_weapon = "예외",
+        dd_miss_add = "예외 무기 추가",
+        opt_miss_add = "무기 추가...",
+        btn_miss_remove = "예외 삭제",
+        lbl_miss_list = "예외",
+        lbl_miss_none = "없음",
         opt_miss_none = "예외 없음",
         sl_weapon_miss = "무기 빗나감 확률",
         p_miss_exc_t = "무기별 빗나감 확률",
-        p_miss_exc_c = "무기를 선택해 그 무기만의 빗나감 확률을 설정하세요. 다른 무기는 전체 값을 사용합니다.",
+        p_miss_exc_c = "목록에서 무기를 선택해 예외를 추가하고, 선택해 전용 빗나감 확률을 설정하거나 삭제하세요. 다른 무기는 전체 값을 사용합니다.",
         sl_dist = "최대 거리",
         dd_target = "목표 모드",
         opt_nearest = "가장 가까운 적",
@@ -1157,11 +1233,16 @@ local Locales = {
         sl_miss = "未命中概率",
         p_miss_t = "未命中概率",
         p_miss_c = "0% — 必定命中。100% — 必定未命中：子弹仍飞向敌人并从其旁边掠过。",
-        dd_miss_weapon = "例外武器",
+        dd_miss_weapon = "例外",
+        dd_miss_add = "添加例外武器",
+        opt_miss_add = "添加武器...",
+        btn_miss_remove = "删除例外",
+        lbl_miss_list = "例外",
+        lbl_miss_none = "无",
         opt_miss_none = "无例外",
         sl_weapon_miss = "武器未命中率",
         p_miss_exc_t = "按武器设置未命中率",
-        p_miss_exc_c = "选择一把武器并设置它自己的未命中率，其他武器使用全局值。",
+        p_miss_exc_c = "从列表选择武器以添加例外，选中后设置它自己的未命中率，或删除例外。其他武器使用全局值。",
         sl_dist = "最大距离",
         dd_target = "目标模式",
         opt_nearest = "最近的敌人",
@@ -1231,11 +1312,16 @@ local Locales = {
         sl_miss = "未命中機率",
         p_miss_t = "未命中機率",
         p_miss_c = "0% — 必定命中。100% — 必定未命中：子彈仍飛向敵人並從旁邊掠過。",
-        dd_miss_weapon = "例外武器",
+        dd_miss_weapon = "例外",
+        dd_miss_add = "新增例外武器",
+        opt_miss_add = "新增武器...",
+        btn_miss_remove = "刪除例外",
+        lbl_miss_list = "例外",
+        lbl_miss_none = "無",
         opt_miss_none = "無例外",
         sl_weapon_miss = "武器未命中率",
         p_miss_exc_t = "依武器設定未命中率",
-        p_miss_exc_c = "選擇一把武器並設定它自己的未命中率，其他武器使用全域值。",
+        p_miss_exc_c = "從清單選擇武器以新增例外，選取後設定它自己的未命中率，或刪除例外。其他武器使用全域值。",
         sl_dist = "最大距離",
         dd_target = "目標模式",
         opt_nearest = "最近的敵人",
@@ -1305,11 +1391,16 @@ local Locales = {
         sl_miss = "Szansa pudła",
         p_miss_t = "Szansa pudła",
         p_miss_c = "0% — zawsze trafia. 100% — zawsze pudłuje: pocisk leci w stronę wroga i przelatuje obok.",
-        dd_miss_weapon = "Broń wyjątkowa",
+        dd_miss_weapon = "Wyjątek",
+        dd_miss_add = "Dodaj broń wyjątkową",
+        opt_miss_add = "Dodaj broń...",
+        btn_miss_remove = "Usuń wyjątek",
+        lbl_miss_list = "Wyjątki",
+        lbl_miss_none = "brak",
         opt_miss_none = "Brak wyjątku",
         sl_weapon_miss = "Szansa pudła broni",
         p_miss_exc_t = "Szansa pudła dla broni",
-        p_miss_exc_c = "Wybierz broń i ustaw jej własną szansę pudła. Pozostałe używają wartości globalnej.",
+        p_miss_exc_c = "Wybierz broń z listy, aby dodać wyjątek, wybierz ją, aby ustawić własną szansę pudła, lub usuń. Pozostałe używają wartości globalnej.",
         sl_dist = "Maks. dystans",
         dd_target = "Tryb celu",
         opt_nearest = "Najbliższy wróg",
@@ -1379,11 +1470,16 @@ local Locales = {
         sl_miss = "Шанс промаху",
         p_miss_t = "Шанс промаху",
         p_miss_c = "0% — завжди в ціль. 100% — завжди мимо: куля все одно летить у бік ворога й проходить поруч.",
-        dd_miss_weapon = "Зброя-виняток",
+        dd_miss_weapon = "Виняток",
+        dd_miss_add = "Додати зброю-виняток",
+        opt_miss_add = "Додати зброю...",
+        btn_miss_remove = "Видалити виняток",
+        lbl_miss_list = "Винятки",
+        lbl_miss_none = "немає",
         opt_miss_none = "Без винятку",
         sl_weapon_miss = "Особистий шанс промаху",
         p_miss_exc_t = "Особистий шанс для зброї",
-        p_miss_exc_c = "Вибери зброю та задай їй особистий шанс промаху. Інші використовують загальне значення.",
+        p_miss_exc_c = "Вибери зброю зі списку, щоб додати виняток, вибери її для особистого шансу промаху або видали. Інші використовують загальне значення.",
         sl_dist = "Макс. дистанція",
         dd_target = "Режим цілі",
         opt_nearest = "Найближчий ворог",
@@ -1453,11 +1549,16 @@ local Locales = {
         sl_miss = "Miskans",
         p_miss_t = "Miskans",
         p_miss_c = "0% — raakt altijd. 100% — mist altijd: de kogel vliegt nog steeds naar de vijand en gaat er langs.",
-        dd_miss_weapon = "Wapen-uitzondering",
+        dd_miss_weapon = "Uitzondering",
+        dd_miss_add = "Wapen-uitzondering toevoegen",
+        opt_miss_add = "Wapen toevoegen...",
+        btn_miss_remove = "Uitzondering verwijderen",
+        lbl_miss_list = "Uitzonderingen",
+        lbl_miss_none = "geen",
         opt_miss_none = "Geen uitzondering",
         sl_weapon_miss = "Wapen-mis kans",
         p_miss_exc_t = "Mis kans per wapen",
-        p_miss_exc_c = "Kies een wapen en stel de eigen miskans in. Andere wapens gebruiken de algemene waarde.",
+        p_miss_exc_c = "Kies een wapen uit de lijst om een uitzondering toe te voegen, selecteer het voor de eigen miskans of verwijder het. Andere wapens gebruiken de algemene waarde.",
         sl_dist = "Max. afstand",
         dd_target = "Doelmodus",
         opt_nearest = "Dichtstbijzijnde vijand",
@@ -1610,8 +1711,10 @@ resetStuckGunState()
 local State = {
     Aimbot = true,
     MissChance = 0, -- 0 = always hit, 100 = always miss (near miss past target)
-    MissWeapon = nil, -- weapon name that overrides the global miss chance
-    MissWeaponChance = 0,
+    WeaponMiss = {}, -- weaponId -> personal miss chance (0-100)
+    MissWeapon = nil, -- currently selected exception for editing
+    EquippedTool = nil,
+    EffectiveMissChance = 0,
     TargetMode = DEFAULT_TARGET_MODE, -- "nearest" = closest enemy to player, "crosshair" = closest to aim
     MaxDistance = 5000,
     VisibleOnly = false,
@@ -1684,12 +1787,28 @@ local function getEquippedToolName()
     return nil
 end
 
-local function getEffectiveMissChance(state)
-    local weapon = getEquippedToolName()
-    if weapon and state.MissWeapon and weapon == state.MissWeapon then
-        return state.MissWeaponChance or 0
+local function computeEffectiveMissChance(state, weapon)
+    if weapon and state.WeaponMiss and state.WeaponMiss[weapon] ~= nil then
+        return state.WeaponMiss[weapon]
     end
     return state.MissChance or 0
+end
+
+local function refreshEquippedCache(state)
+    local weapon = getEquippedToolName()
+    state.EquippedTool = weapon
+    state.EffectiveMissChance = computeEffectiveMissChance(state, weapon)
+    return weapon
+end
+
+-- Cached read-only lookup: safe to call inside the __namecall hook
+-- (no :GetChildren / :IsA / other namecall calls).
+local function getEffectiveMissChance(state)
+    local cached = state.EffectiveMissChance
+    if type(cached) == "number" then
+        return cached
+    end
+    return computeEffectiveMissChance(state, state.EquippedTool)
 end
 
 local function hasCrimeFlag(char)
@@ -1743,8 +1862,26 @@ rayParams.IgnoreWater = true
 
 local function hasLineOfSight(myChar, targetChar, fromPos, toPos)
     rayParams.FilterDescendantsInstances = { myChar, targetChar }
-    local result = Workspace:Raycast(fromPos, toPos - fromPos, rayParams)
-    return result == nil
+    local origin = fromPos
+    for _ = 1, 6 do
+        local delta = toPos - origin
+        local dist = delta.Magnitude
+        if dist < 0.05 then
+            return true
+        end
+        local result = Workspace:Raycast(origin, delta, rayParams)
+        if not result then
+            return true
+        end
+        local inst = result.Instance
+        if inst and inst:IsA("BasePart")
+            and (inst.Transparency >= 0.5 or inst.Material == Enum.Material.Glass or string.find(inst.Name, "Glass") or string.find(inst.Name, "Window")) then
+            origin = origin + (delta / dist) * (result.Distance + 0.05)
+        else
+            return false
+        end
+    end
+    return false
 end
 
 local function getTargetPart(char, mode)
@@ -1791,7 +1928,7 @@ local function getMobileAimPoint()
     return nil, nil
 end
 
-local function getAimRay()
+local function getAimScreenPoint()
     local cam = Workspace.CurrentCamera
     if not cam then
         return nil, nil
@@ -1813,7 +1950,18 @@ local function getAimRay()
         x = mouse.X
         y = mouse.Y
     end
+    return x, y
+end
 
+local function getAimRay()
+    local cam = Workspace.CurrentCamera
+    if not cam then
+        return nil, nil
+    end
+    local x, y = getAimScreenPoint()
+    if not x or not y then
+        return nil, nil
+    end
     local ray = cam:ViewportPointToRay(x, y)
     return ray.Origin, ray.Direction
 end
@@ -1829,6 +1977,29 @@ local function distanceToRay(pos, origin, dir)
     return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
 
+local BODY_PART_NAMES = { "Head", "HumanoidRootPart", "Torso", "UpperTorso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+
+local function getCrosshairScreenScore(char, cam, aimX, aimY)
+    local bestScore = math.huge
+    local bestPart = nil
+    for _, name in ipairs(BODY_PART_NAMES) do
+        local part = char:FindFirstChild(name)
+        if part and part:IsA("BasePart") then
+            local screen = cam:WorldToViewportPoint(part.Position)
+            if screen.Z > 0 then
+                local dx = screen.X - aimX
+                local dy = screen.Y - aimY
+                local d2 = dx * dx + dy * dy
+                if d2 < bestScore then
+                    bestScore = d2
+                    bestPart = part
+                end
+            end
+        end
+    end
+    return bestScore, bestPart
+end
+
 local function findNearestEnemy()
     local myChar, _, myHRP = getMyCharacter()
     if not myChar then
@@ -1838,10 +2009,11 @@ local function findNearestEnemy()
     local myPos = myHRP.Position
     local myHead = myChar:FindFirstChild("Head") or myHRP
     local crosshair = State.TargetMode == "crosshair"
-    local aimOrigin, aimDir
+    local cam = Workspace.CurrentCamera
+    local aimX, aimY
     if crosshair then
-        aimOrigin, aimDir = getAimRay()
-        if not aimOrigin or not aimDir then
+        aimX, aimY = getAimScreenPoint()
+        if not aimX or not aimY or not cam then
             crosshair = false
         end
     end
@@ -1858,18 +2030,23 @@ local function findNearestEnemy()
                 if dist <= State.MaxDistance then
                     local part = getTargetPart(char, State.HitPart)
                     if part then
-                        local visible = true
-                        if State.VisibleOnly then
-                            visible = hasLineOfSight(myChar, char, myHead.Position, part.Position)
-                        end
-                        if visible then
-                            local score
-                            if crosshair then
-                                score = distanceToRay(part.Position, aimOrigin, aimDir) + dist * 0.0001
-                            else
-                                score = dist
+                        local score
+                        local visiblePart = part
+                        if crosshair then
+                            local screenScore, screenPart = getCrosshairScreenScore(char, cam, aimX, aimY)
+                            if screenPart then
+                                score = screenScore + dist * 0.0001
+                                visiblePart = screenPart
                             end
-                            if score < bestScore then
+                        else
+                            score = dist
+                        end
+                        if score then
+                            local visible = true
+                            if State.VisibleOnly then
+                                visible = hasLineOfSight(myChar, char, myHead.Position, visiblePart.Position)
+                            end
+                            if visible and score < bestScore then
                                 best = {
                                     player = player,
                                     char = char,
@@ -1966,6 +2143,7 @@ local function buildPendingShot(state, muzzlePos, originalLookAt)
     end
 
     local targetPos = part.Position
+    refreshEquippedCache(state)
     local isHit = (math.random() * 100) >= getEffectiveMissChance(state)
     local pending
 
@@ -1997,7 +2175,7 @@ end
 local function computeVisualAim(state, muzzlePos, originalLookAt)
     if state.TargetMode == "crosshair" then
         local ok, fresh = pcall(findNearestEnemy)
-        if ok and fresh then
+        if ok then
             state.Target = fresh
         end
     end
@@ -2572,6 +2750,80 @@ local function findMissWeaponByLabel(label)
     return nil
 end
 
+local function getMissWeaponDef(id)
+    for _, def in ipairs(MISS_WEAPON_DEFS) do
+        if def.id == id then
+            return def
+        end
+    end
+    return nil
+end
+
+local MISS_FILE = "NexusHub/PrisonLife_miss.json"
+
+local function loadWeaponMiss()
+    local data = {}
+    local ok = pcall(function()
+        if type(isfile) == "function" and type(readfile) == "function" and isfile(MISS_FILE) then
+            local raw = readfile(MISS_FILE)
+            local decoded = HttpService:JSONDecode(raw)
+            if type(decoded) == "table" then
+                for id, chance in pairs(decoded) do
+                    if type(id) == "string" and type(chance) == "number" then
+                        data[id] = math.clamp(chance, 0, 100)
+                    end
+                end
+            end
+        end
+    end)
+    if not ok then
+        return {}
+    end
+    return data
+end
+
+local function saveWeaponMiss()
+    pcall(function()
+        if type(writefile) == "function" then
+            if type(makefolder) == "function" then
+                pcall(makefolder, "NexusHub")
+            end
+            writefile(MISS_FILE, HttpService:JSONEncode(State.WeaponMiss or {}))
+        end
+    end)
+end
+
+State.WeaponMiss = loadWeaponMiss()
+
+-- One-time migration from the old single-exception Rayfield flags.
+pcall(function()
+    if next(State.WeaponMiss) ~= nil then
+        return
+    end
+    if type(isfile) ~= "function" or type(readfile) ~= "function" then
+        return
+    end
+    local cfgPath = "NexusHub/PrisonLife.rfld"
+    if not isfile(cfgPath) then
+        return
+    end
+    local decoded = HttpService:JSONDecode(readfile(cfgPath))
+    if type(decoded) ~= "table" then
+        return
+    end
+    local oldWeapon = decoded.AimMissWeapon
+    local oldChance = decoded.AimWeaponMissChance
+    local label = type(oldWeapon) == "table" and oldWeapon[1] or oldWeapon
+    if type(label) ~= "string" or type(oldChance) ~= "number" then
+        return
+    end
+    local def = findMissWeaponByLabel(label)
+    if def then
+        State.WeaponMiss[def.id] = math.clamp(oldChance, 0, 100)
+        saveWeaponMiss()
+    end
+end)
+
 local Remotes = ReplicatedStorage:FindFirstChild("Remotes")
 local InteractWithItem = Remotes and Remotes:FindFirstChild("InteractWithItem")
 local GiverPressed = Remotes and Remotes:FindFirstChild("GiverPressed")
@@ -2818,8 +3070,8 @@ local function findMapItem(itemName, maxDistance)
     return best
 end
 
-local function tryPickupItem(itemName)
-    local found = findMapItem(itemName)
+local function tryPickupItem(itemName, found)
+    found = found or findMapItem(itemName)
     if not found then
         return false, "not_found"
     end
@@ -2889,8 +3141,130 @@ local function notifyItem(titleKey, contentKey, ...)
 end
 
 local pickupBusy = false
+local PICKUP_RANGE = 11.5
 
-local function pickupItemSilently(itemName)
+local function createPickupVisualClone(char)
+    local wasArchivable = char.Archivable
+    if not wasArchivable then
+        pcall(function()
+            char.Archivable = true
+        end)
+    end
+    local ok, clone = pcall(function()
+        return char:Clone()
+    end)
+    if not wasArchivable then
+        pcall(function()
+            char.Archivable = false
+        end)
+    end
+    if not ok or not clone then
+        return nil
+    end
+    clone.Name = "PL_SilentPickupVisual"
+    for _, d in ipairs(clone:GetDescendants()) do
+        if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("ModuleScript") or d:IsA("Humanoid") or d:IsA("Animator") then
+            d:Destroy()
+        elseif d:IsA("BasePart") then
+            pcall(function()
+                d.Anchored = true
+                d.CanCollide = false
+                d.CanTouch = false
+                d.CanQuery = false
+                d.Massless = true
+                d.LocalTransparencyModifier = 0
+            end)
+        end
+    end
+    return clone
+end
+
+local function beginSilentPickupSession(char, hrp)
+    local cam = Workspace.CurrentCamera
+    local session = {
+        char = char,
+        savedPivot = char:GetPivot(),
+        savedVel = hrp and hrp.AssemblyLinearVelocity or nil,
+        savedAngVel = hrp and hrp.AssemblyAngularVelocity or nil,
+        camera = cam,
+        savedCameraType = cam and cam.CameraType or nil,
+        savedCameraCFrame = cam and cam.CFrame or nil,
+        hidden = {},
+        clone = nil,
+    }
+    if cam then
+        pcall(function()
+            cam.CameraType = Enum.CameraType.Scriptable
+            cam.CFrame = session.savedCameraCFrame
+        end)
+    end
+    session.clone = createPickupVisualClone(char)
+    if session.clone then
+        pcall(function()
+            session.clone.Parent = Workspace
+        end)
+    end
+    for _, d in ipairs(char:GetDescendants()) do
+        if d:IsA("BasePart") then
+            session.hidden[d] = d.LocalTransparencyModifier
+            pcall(function()
+                d.LocalTransparencyModifier = 1
+            end)
+        end
+    end
+    return session
+end
+
+local function endSilentPickupSession(session)
+    if not session then
+        return
+    end
+    if session.clone then
+        pcall(function()
+            session.clone:Destroy()
+        end)
+        session.clone = nil
+    end
+    local char = session.char
+    if char and char.Parent then
+        for d, old in pairs(session.hidden) do
+            if d and d.Parent then
+                pcall(function()
+                    d.LocalTransparencyModifier = old
+                end)
+            end
+        end
+        if LocalPlayer.Character == char then
+            pcall(function()
+                char:PivotTo(session.savedPivot)
+            end)
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                if session.savedVel then
+                    pcall(function()
+                        hrp.AssemblyLinearVelocity = session.savedVel
+                    end)
+                end
+                if session.savedAngVel then
+                    pcall(function()
+                        hrp.AssemblyAngularVelocity = session.savedAngVel
+                    end)
+                end
+            end
+        end
+    end
+    local cam = session.camera
+    if cam and session.savedCameraType then
+        pcall(function()
+            if session.savedCameraCFrame then
+                cam.CFrame = session.savedCameraCFrame
+            end
+            cam.CameraType = session.savedCameraType
+        end)
+    end
+end
+
+local function pickupItemSilently(itemName, session)
     if hasItem(itemName) then
         return true, "have"
     end
@@ -2908,36 +3282,51 @@ local function pickupItemSilently(itemName)
         return false, "forcefield"
     end
 
-    local saved = char:GetPivot()
-    local dest = found.part.Position + Vector3.new(0, -9.5, 0)
-    local okTp = pcall(function()
-        char:PivotTo(CFrame.new(dest))
-    end)
-    if not okTp then
-        return false, "tp_failed"
+    local within = (found.part.Position - hrp.Position).Magnitude <= PICKUP_RANGE
+    local ownsSession = false
+    local activeSession = session
+    if not within and not activeSession then
+        activeSession = beginSilentPickupSession(char, hrp)
+        ownsSession = true
+    elseif activeSession and activeSession.char ~= char then
+        return false, "no_char"
     end
 
-    task.wait(0.22)
-    local ok, res = tryPickupItem(itemName)
-    task.wait(0.08)
-
-    if LocalPlayer.Character == char and char.Parent then
-        pcall(function()
-            char:PivotTo(saved)
-        end)
-    end
-
-    local deadline = os.clock() + 0.8
+    local ok = false
+    local res = nil
     local got = false
-    while os.clock() < deadline do
-        if hasItem(itemName) then
-            got = true
-            break
+    local okAll, errAll = pcall(function()
+        if not within then
+            char:PivotTo(CFrame.new(found.part.Position + Vector3.new(0, -9.5, 0)))
+            -- Let the server replicate the hidden position before the remote
+            -- arrives; 0.13s is the measured minimum for Prison Life.
+            task.wait(0.13)
         end
-        task.wait(0.05)
+        ok, res = tryPickupItem(itemName, found)
+        got = hasItem(itemName)
+        if not got then
+            local deadline = os.clock() + 0.12
+            while os.clock() < deadline do
+                task.wait()
+                if hasItem(itemName) then
+                    got = true
+                    break
+                end
+            end
+        end
+    end)
+
+    if ownsSession then
+        endSilentPickupSession(activeSession)
     end
 
-    return got or ok, got and "got" or res
+    if not okAll then
+        return false, tostring(errAll)
+    end
+    if got or hasItem(itemName) then
+        return true, "got"
+    end
+    return ok, res
 end
 
 local function takeSelectedItem(showNotify)
@@ -3023,7 +3412,7 @@ local function updateAutoPickup(dt)
     end
 
     autoPickupAccum = autoPickupAccum + dt
-    local interval = IS_MOBILE and 0.8 or 0.5
+    local interval = IS_MOBILE and 0.25 or 0.12
     if autoPickupAccum < interval then
         return
     end
@@ -3048,6 +3437,7 @@ local function updateAutoPickup(dt)
 
     pickupBusy = true
     task.spawn(function()
+        local session = nil
         local okAll, errAll = pcall(function()
             for _, itemId in ipairs(todo) do
                 if not hasItem(itemId) then
@@ -3056,7 +3446,14 @@ local function updateAutoPickup(dt)
                         autoPickupLast[itemId] = math.huge
                     else
                         autoPickupLast[itemId] = os.clock()
-                        local ok, res = pcall(pickupItemSilently, itemId)
+                        local found = findMapItem(itemId)
+                        if found then
+                            local char, _, hrp = getMyCharacter()
+                            if char and hrp and not session and (found.part.Position - hrp.Position).Magnitude > PICKUP_RANGE then
+                                session = beginSilentPickupSession(char, hrp)
+                            end
+                        end
+                        local ok, res = pcall(pickupItemSilently, itemId, session)
                         if not ok then
                             G.__PLSafeLastError = "pickup: " .. tostring(res)
                         end
@@ -3064,6 +3461,9 @@ local function updateAutoPickup(dt)
                 end
             end
         end)
+        if session then
+            endSilentPickupSession(session)
+        end
         pickupBusy = false
         if not okAll then
             G.__PLSafeLastError = "pickup: " .. tostring(errAll)
@@ -3143,38 +3543,209 @@ aimTab:CreateParagraph({
     Content = L("p_miss_exc_c"),
 })
 
-local missWeaponOptions = { L("opt_miss_none") }
-for _, def in ipairs(MISS_WEAPON_DEFS) do
-    table.insert(missWeaponOptions, L(def.key))
+local missAddDropdown = nil
+local missSelectDropdown = nil
+local missChanceSlider = nil
+local missListLabel = nil
+local missRefreshing = false
+
+local function updateMissExceptionLabel()
+    if not missListLabel then
+        return
+    end
+    local parts = {}
+    for _, def in ipairs(MISS_WEAPON_DEFS) do
+        local chance = State.WeaponMiss[def.id]
+        if chance ~= nil then
+            table.insert(parts, L(def.key) .. " — " .. tostring(math.floor(chance + 0.5)) .. "%")
+        end
+    end
+    local text
+    if #parts == 0 then
+        text = L("lbl_miss_list") .. ": " .. L("lbl_miss_none")
+    else
+        text = L("lbl_miss_list") .. ": " .. table.concat(parts, " | ")
+    end
+    pcall(function()
+        missListLabel:Set(text)
+    end)
 end
 
-aimTab:CreateDropdown({
-    Name = L("dd_miss_weapon"),
-    Options = missWeaponOptions,
-    CurrentOption = { L("opt_miss_none") },
-    Flag = "AimMissWeapon",
+local function getMissExceptionIds()
+    local ids = {}
+    for _, def in ipairs(MISS_WEAPON_DEFS) do
+        if State.WeaponMiss[def.id] ~= nil then
+            table.insert(ids, def.id)
+        end
+    end
+    return ids
+end
+
+local function refreshMissSelect(selectWeapon)
+    local ids = getMissExceptionIds()
+    local options = {}
+    for _, id in ipairs(ids) do
+        local def = getMissWeaponDef(id)
+        if def then
+            table.insert(options, L(def.key))
+        end
+    end
+    if #options == 0 then
+        options = { L("opt_miss_none") }
+    end
+    if missSelectDropdown and missSelectDropdown.Refresh then
+        pcall(function()
+            missSelectDropdown:Refresh(options)
+        end)
+    end
+
+    local selectedId = nil
+    if selectWeapon and State.WeaponMiss[selectWeapon] ~= nil then
+        selectedId = selectWeapon
+    elseif #ids > 0 then
+        selectedId = ids[1]
+    end
+
+    missRefreshing = true
+    if selectedId then
+        State.MissWeapon = selectedId
+        local def = getMissWeaponDef(selectedId)
+        if missSelectDropdown and missSelectDropdown.Set and def then
+            pcall(function()
+                missSelectDropdown:Set({ L(def.key) })
+            end)
+        end
+        if missChanceSlider and missChanceSlider.Set then
+            pcall(function()
+                missChanceSlider:Set(State.WeaponMiss[selectedId])
+            end)
+        end
+    else
+        State.MissWeapon = nil
+        if missSelectDropdown and missSelectDropdown.Set then
+            pcall(function()
+                missSelectDropdown:Set({ L("opt_miss_none") })
+            end)
+        end
+        if missChanceSlider and missChanceSlider.Set then
+            pcall(function()
+                missChanceSlider:Set(0)
+            end)
+        end
+    end
+    missRefreshing = false
+    refreshEquippedCache(State)
+    updateMissExceptionLabel()
+end
+
+local missAddOptions = { L("opt_miss_add") }
+for _, def in ipairs(MISS_WEAPON_DEFS) do
+    table.insert(missAddOptions, L(def.key))
+end
+
+missAddDropdown = aimTab:CreateDropdown({
+    Name = L("dd_miss_add"),
+    Options = missAddOptions,
+    CurrentOption = { L("opt_miss_add") },
     Callback = function(option)
+        if missRefreshing then
+            return
+        end
+        local value = type(option) == "table" and option[1] or option
+        if not value or optionMatches(value, "opt_miss_add") then
+            return
+        end
+        local def = findMissWeaponByLabel(value)
+        if not def then
+            return
+        end
+        if State.WeaponMiss[def.id] == nil then
+            State.WeaponMiss[def.id] = 0
+            saveWeaponMiss()
+        end
+        refreshMissSelect(def.id)
+        missRefreshing = true
+        pcall(function()
+            missAddDropdown:Set({ L("opt_miss_add") })
+        end)
+        missRefreshing = false
+    end,
+})
+
+missSelectDropdown = aimTab:CreateDropdown({
+    Name = L("dd_miss_weapon"),
+    Options = { L("opt_miss_none") },
+    CurrentOption = { L("opt_miss_none") },
+    Callback = function(option)
+        if missRefreshing then
+            return
+        end
         local value = type(option) == "table" and option[1] or option
         if not value or optionMatches(value, "opt_miss_none") then
             State.MissWeapon = nil
             return
         end
         local def = findMissWeaponByLabel(value)
-        State.MissWeapon = def and def.id or nil
+        if def and State.WeaponMiss[def.id] ~= nil then
+            State.MissWeapon = def.id
+            missRefreshing = true
+            if missChanceSlider and missChanceSlider.Set then
+                pcall(function()
+                    missChanceSlider:Set(State.WeaponMiss[def.id])
+                end)
+            end
+            missRefreshing = false
+            refreshEquippedCache(State)
+        end
     end,
 })
 
-aimTab:CreateSlider({
+missChanceSlider = aimTab:CreateSlider({
     Name = L("sl_weapon_miss"),
     Range = { 0, 100 },
     Increment = 5,
     Suffix = "%",
     CurrentValue = 0,
-    Flag = "AimWeaponMissChance",
     Callback = function(value)
-        State.MissWeaponChance = value
+        if missRefreshing then
+            return
+        end
+        if State.MissWeapon and State.WeaponMiss[State.MissWeapon] ~= nil then
+            State.WeaponMiss[State.MissWeapon] = value
+            saveWeaponMiss()
+            refreshEquippedCache(State)
+            updateMissExceptionLabel()
+        end
     end,
 })
+
+local function removeMissException()
+    local weapon = State.MissWeapon
+    if weapon and State.WeaponMiss[weapon] ~= nil then
+        State.WeaponMiss[weapon] = nil
+        saveWeaponMiss()
+        refreshMissSelect(nil)
+    end
+end
+
+local missRemoveButton = nil
+missRemoveButton = aimTab:CreateButton({
+    Name = L("btn_miss_remove"),
+    Callback = removeMissException,
+})
+
+missListLabel = aimTab:CreateLabel(L("lbl_miss_list") .. ": " .. L("lbl_miss_none"))
+
+do
+    local firstId = nil
+    for _, def in ipairs(MISS_WEAPON_DEFS) do
+        if State.WeaponMiss[def.id] ~= nil then
+            firstId = def.id
+            break
+        end
+    end
+    refreshMissSelect(firstId)
+end
 
 aimTab:CreateSlider({
     Name = L("sl_dist"),
@@ -3542,6 +4113,7 @@ end
 
 espConn = RunService.Heartbeat:Connect(function(dt)
     local ok, err = pcall(function()
+        refreshEquippedCache(State)
         updateTargetCache(dt)
         updateStatus(dt)
         updateAutoPickup(dt)
