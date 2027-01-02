@@ -1832,14 +1832,6 @@ local function getEffectiveMissChance(state)
     return computeEffectiveMissChance(state, state.EquippedTool)
 end
 
-local function hasCrimeFlag(char)
-    return char:GetAttribute("Hostile") == true
-        or char:GetAttribute("Trespassing") == true
-        or char:GetAttribute("EnteredArmory") == true
-        or char:GetAttribute("EquippedHostileTool") == true
-        or char:GetAttribute("PunchedSomeone") == true
-end
-
 local function isEnemy(player)
     if player == LocalPlayer then
         return false
@@ -1847,7 +1839,18 @@ local function isEnemy(player)
 
     local myTeam = LocalPlayer.Team
     local team = player.Team
-    if not team or (myTeam and team == myTeam) then
+    if not team then
+        return false
+    end
+    local myTeamName = myTeam and myTeam.Name
+    local teamName = team.Name
+    if myTeam and team == myTeam then
+        return false
+    end
+    if myTeamName and teamName == myTeamName then
+        return false
+    end
+    if teamName == "Neutral" or myTeamName == "Neutral" then
         return false
     end
 
@@ -1865,11 +1868,11 @@ local function isEnemy(player)
         return false
     end
 
-    -- Innocent Inmates cannot be damaged by Guards or Criminals. Only target
-    -- Inmates with a Prison Life crime flag (Hostile, Trespassing, EnteredArmory,
-    -- EquippedHostileTool, PunchedSomeone).
-    if myTeam and team.Name == "Inmates" and (myTeam.Name == "Guards" or myTeam.Name == "Criminals") then
-        if not hasCrimeFlag(char) then
+    -- Match Prison Life's GunController.canBeDamaged: only Guards cannot damage
+    -- Inmates unless the Inmate is marked Hostile. Criminals can damage Inmates
+    -- and Guards; teammates and Neutral are never valid targets.
+    if myTeamName == "Guards" and teamName == "Inmates" then
+        if char:GetAttribute("Hostile") ~= true then
             return false
         end
     end
@@ -2988,7 +2991,29 @@ local function giverTeamAllowed(inst)
     return not hasTeamTag
 end
 
-local function findMapItem(itemName, maxDistance)
+local PICKUP_RANGE = 11.5
+
+local function itemAllowedRegion(itemName, part, dist, allowAnyRegion)
+    if allowAnyRegion then
+        return true
+    end
+    if itemName == "Food" or itemName == "Soda" or itemName == "Key card" then
+        return true
+    end
+    if dist <= PICKUP_RANGE then
+        return true
+    end
+    local myTeam = LocalPlayer.Team
+    local teamName = myTeam and myTeam.Name
+    if teamName == "Criminals" then
+        return part.Position.X < 0
+    elseif teamName == "Guards" or teamName == "Inmates" then
+        return part.Position.X >= 0
+    end
+    return true
+end
+
+local function findMapItem(itemName, maxDistance, allowAnyRegion)
     if not teamAllowsItem(itemName) then
         return nil
     end
@@ -3030,6 +3055,9 @@ local function findMapItem(itemName, maxDistance)
         if maxDistance and dist > maxDistance then
             return
         end
+        if not itemAllowedRegion(itemName, candidate.part, dist, allowAnyRegion) then
+            return
+        end
         if dist < bestDist then
             best = candidate
             bestDist = dist
@@ -3038,7 +3066,7 @@ local function findMapItem(itemName, maxDistance)
 
     for _, tag in ipairs({ "TouchGiver", "Giver" }) do
         for _, inst in ipairs(CollectionService:GetTagged(tag)) do
-            if matchesItemName(inst:GetAttribute("ToolName"), itemName) then
+            if inst:IsDescendantOf(Workspace) and matchesItemName(inst:GetAttribute("ToolName"), itemName) then
                 consider({
                     kind = "giver",
                     object = inst,
@@ -3163,7 +3191,6 @@ local function notifyItem(titleKey, contentKey, ...)
 end
 
 local pickupBusy = false
-local PICKUP_RANGE = 11.5
 local PICKUP_TP_SETTLE = 0.13
 local PICKUP_FIRE_SETTLE = 0.18
 local currentPickupSession = nil
@@ -3363,12 +3390,12 @@ local function startPickupRemote(itemName, found)
     return { done = true, ok = ok, res = res }
 end
 
-local function pickupItemSilently(itemName)
+local function pickupItemSilently(itemName, allowAnyRegion)
     if hasItem(itemName) then
         return true, "have"
     end
 
-    local found = findMapItem(itemName)
+    local found = findMapItem(itemName, nil, allowAnyRegion)
     if not found then
         return false, "not_found"
     end
@@ -3460,7 +3487,7 @@ local function takeSelectedItem(showNotify)
         return
     end
 
-    local found = findMapItem(itemId)
+    local found = findMapItem(itemId, nil, true)
     if not found then
         if showNotify then
             notifyItem("ni_missing_t", "ni_missing_c")
@@ -3473,7 +3500,7 @@ local function takeSelectedItem(showNotify)
             task.wait(0.1)
         end
         pickupBusy = true
-        local ok, res = pcall(pickupItemSilently, itemId)
+        local ok, res = pcall(pickupItemSilently, itemId, true)
         pickupBusy = false
         if showNotify then
             if hasItem(itemId) then
